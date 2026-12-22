@@ -570,7 +570,10 @@ vercel --prod                     # 프로덕션 배포
 | ❖ `#consensus` 첫 줄 전국 요약 | ✅ `.consensus-national` — `전국 12개 지역 1,992곳 실측` + `11.1%(222곳) vs 31.0%(617곳)` SSR 렌더 |
 | ❖ 라이브 API 우선 호출(모의 응답 주입) | ✅ `GENRANK_API_KEY` 설정 + GenRank v2 응답 모의 시 `meta.dataSource: live` · `liveQuestionCount: 7` · `regions → categories/questions ×3 → questions/results ×7` 호출, 코스·합의 결과는 스냅샷과 동일 |
 | ❖ 라이브 실패 폴백 | ✅ GenRank 호출 실패 시 `meta.dataSource: snapshot` · `dataSourceLabel`에 `라이브 호출 실패 → 스냅샷 폴백` · 코스 정상 |
-| ❖ 키 미설정(현 배포 기본) | ✅ `meta.dataSource: snapshot` · `GENRANK_API_KEY 미설정 → 스냅샷 폴백` · `X-Data-Source-Fallback: snapshot` |
+| ❖ 키 미설정(로컬 빌드 기본) | ✅ `meta.dataSource: snapshot` · `GENRANK_API_KEY 미설정 → 스냅샷 폴백` · `X-Data-Source-Fallback: snapshot` |
+| ❖ 배포(Vercel) 라이브 확인 2026-12-22 14:52 KST | ✅ `https://rainy-course.vercel.app/` HTTP 200 · 첫 SSR HTML에 헤드라인 문구 5개 존재 · 첫 HTML 페이로드 `dataSource: live` · `liveQuestionCount: 7` · `/api/course` 응답 헤더 `X-Data-Source: GenRank.com API v2 live (weekly cache) + Open-Meteo` · `/api/genrank/status` `courseDataSource.strategy: live-first → snapshot-fallback` · `liveApiFirst: true` |
+| ❖ 분당 한도 초과 시 동작 | ✅ GenRank 키 분당 한도(30회) 초과·호출 실패 시 해당 요청은 자동으로 스냅샷 폴백(`X-Data-Source-Fallback: snapshot`) — HTTP 200 유지, 서비스 중단 없음 |
+| ❖ 반응형 가로 넘침 (v3 헤드라인 포함) | ✅ 모바일 390×844 홈 `innerWidth 390 == scrollWidth 390` · 데스크톱 1440×900 `1440 == 1440` · `/region/ulsan`·`/regions` 390 유지 · v3 헤드라인 `innerText` 정확 일치 확인 |
 | ❖ `/api/genrank/status` | ✅ `courseDataSource.strategy` · `liveApiFirst` · `liveEndpoints` 반환, 키 값 미포함 |
 | ❖ 비밀키·워크플로 | ✅ 실제 키 값 0건(`grk_`는 문서 플레이스홀더만) · `.github/workflows/` 없음 |
 
