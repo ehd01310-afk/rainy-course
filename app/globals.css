@@ -1842,7 +1842,7 @@ select:focus-visible {
   height: 18px;
   background: var(--accent);
   transform: translateX(-50%);
-  box-shadow: 0 0 0 2px var(--paper);
+  outline: 2px solid var(--paper);
 }
 
 .risk-scale-labels {

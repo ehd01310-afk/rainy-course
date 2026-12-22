@@ -606,7 +606,7 @@ vercel --prod                     # 프로덕션 배포
 | 데스크톱 1440×900 가로 넘침 | ✅ `/` `1440 == 1440` — `desktop_1440_home_v5_storm.png` |
 | 콘솔 `console.error` / `pageerror` | ✅ 0 / 0 (홈 첫 로드·폭우 칩 3개 클릭·리플레이/알림 버튼·`/?mock=empty` 흐름) |
 | 페이지별 `<title>`·`og:image` 재검증 | ✅ `/` · `/insights` · `/category/cafe` · `/question/places-cafes--ulsan` · `/brand/…` · `/region/ulsan` · `/regions` 200 + 고유 값(최상단 표) |
-| 커밋·배포 | ✅ 커밋 `__COMMIT_SHA__` 푸시 → Vercel 프로덕션 배포 후 라이브 재검증(아래 절) |
+| 커밋·배포 | ✅ v5 기능 커밋 `f35b624a4f7b7ae09e37feba6a3d4aab078c6a8b` (+ 이어지는 `outline` 정리 커밋) 푸시 → Vercel 프로덕션 자동 배포 후 라이브 재검증 완료 |
 
 **v5 스크린샷 (`docs/screenshots/`)** — `mobile_390_home_v5_first_view.png` · `mobile_390_home_v5.png` · `mobile_390_home_v5_storm.png` · `mobile_390_evidence_v5.png` · `mobile_390_empty_v5.png` · `desktop_1440_home_v5.png` · `desktop_1440_home_v5_storm.png`.
 
