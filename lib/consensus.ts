@@ -18,6 +18,8 @@ export const STRONG_THRESHOLD = 4;
 /** 「이번 회차 새로 주목받은 곳」 기준 — 이번 회차(단일 측정)에서 3곳 이상 언급, 4주 합의는 3곳 이하 */
 export const RISING_RECENT_THRESHOLD = 3;
 export const RISING_FOUR_WEEK_MAX = 3;
+/** 「이번 회차 하락 후보」 — 최근 4주 합의 4곳 이상이었는데 이번 회차(단일 측정) 언급 1곳 이하 */
+export const COOLING_RECENT_MAX = 1;
 
 const KIND_ORDER: Kind[] = ['cafe', 'dining', 'study'];
 const KIND_TITLE: Record<Kind, string> = {
@@ -148,6 +150,19 @@ function splitStrongWeak(categories: ConsensusCategoryRow[]): {
   return { strongest, weakest };
 }
 
+function coolingOf(rows: Row[], totalModels: number): ConsensusPlaceRef[] {
+  return rows
+    .filter((r) => capModels(r.place.models, totalModels) >= STRONG_THRESHOLD && r.place.recentModels <= COOLING_RECENT_MAX)
+    .sort((a, b) => {
+      const am = capModels(a.place.models, totalModels);
+      const bm = capModels(b.place.models, totalModels);
+      if (bm !== am) return bm - am;
+      if (b.place.mentions !== a.place.mentions) return b.place.mentions - a.place.mentions;
+      return a.place.name.localeCompare(b.place.name, 'ko');
+    })
+    .map((r) => toRef(r, totalModels));
+}
+
 function risingOf(rows: Row[], totalModels: number): ConsensusPlaceRef[] {
   return rows
     .filter((r) => r.place.recentModels >= RISING_RECENT_THRESHOLD && capModels(r.place.models, totalModels) <= RISING_FOUR_WEEK_MAX)
@@ -182,6 +197,7 @@ export function computeRegionConsensus(region: RegionData, totalModels: number):
     .map((r) => toRef(r, totalModels));
 
   const rising = risingOf(rows, totalModels);
+  const cooling = coolingOf(rows, totalModels);
   const volatile = [...categories].sort((a, b) => b.soloPct - a.soloPct || a.avgModels - b.avgModels).slice(0, 2);
 
   const questionLinks: ConsensusQuestionLink[] = questions.map((q) => ({
@@ -211,6 +227,8 @@ export function computeRegionConsensus(region: RegionData, totalModels: number):
     soloExamples,
     rising: rising.slice(0, 6),
     risingTotal: rising.length,
+    cooling: cooling.slice(0, 6),
+    coolingTotal: cooling.length,
     volatile,
     questionLinks,
     editionLabel: meta.editionLabel ?? '최신 회차',
@@ -232,6 +250,7 @@ export function computeNationalConsensus(): NationalConsensus {
   const categories = categoriesOf(rows, totalModels);
   const { strongest, weakest } = splitStrongWeak(categories);
   const rising = risingOf(rows, totalModels);
+  const cooling = coolingOf(rows, totalModels);
   return {
     totalModels,
     strongThreshold: STRONG_THRESHOLD,
@@ -244,6 +263,8 @@ export function computeNationalConsensus(): NationalConsensus {
     gapPp: round1(strongest.avgModels - weakest.avgModels),
     risingTotal: rising.length,
     rising: rising.slice(0, 8),
+    coolingTotal: cooling.length,
+    cooling: cooling.slice(0, 8),
     editionLabel: meta.editionLabel ?? '최신 회차',
     editionWeekStart: meta.editionWeekStart,
     dataWindow: meta.dataWindow,

@@ -39,6 +39,11 @@ export default function CourseForm({ regions, draft, onChange, onSubmit, busy, e
       <div className="composer-head">
         <span className="step-index">01</span>
         <h2>코스 조건</h2>
+        {/* 모바일 첫 화면에서 스크롤 없이 바로 누를 수 있는 보조 제출 버튼 (같은 form submit) */}
+        <button type="submit" className="btn-primary composer-head-submit" disabled={isBusy}>
+          <span>{busy === 'plan' ? '짜는 중…' : '코스 짜기'}</span>
+          <ArrowRight />
+        </button>
       </div>
 
       <label className="field">

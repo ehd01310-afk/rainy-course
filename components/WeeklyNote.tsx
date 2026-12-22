@@ -1,5 +1,16 @@
-import type { ConsensusGap } from '@/lib/types';
+import type { ConsensusGap, Transport, WeatherMode } from '@/lib/types';
 import { ArrowUpRight } from './icons';
+import EditionWatch from './EditionWatch';
+
+interface WatchParams {
+  region: string;
+  regionName: string;
+  shortName: string;
+  hours: 2 | 3 | 4;
+  transport: Transport;
+  mode: WeatherMode;
+  seed: number;
+}
 
 interface Props {
   consensus: ConsensusGap;
@@ -8,9 +19,21 @@ interface Props {
   editionNextWeekStart: string | null;
   dataWindow: { from: string | null; to: string | null; weeks: number };
   compact?: boolean;
+  /** 4주 회차 변경 알림(ICS·URL ?watch=1)에 실을 현재 코스 조건 */
+  watchParams?: WatchParams;
+  watchMode?: boolean;
 }
 
-export default function WeeklyNote({ consensus: c, editionLabel, editionWeekStart, editionNextWeekStart, dataWindow, compact = false }: Props) {
+export default function WeeklyNote({
+  consensus: c,
+  editionLabel,
+  editionWeekStart,
+  editionNextWeekStart,
+  dataWindow,
+  compact = false,
+  watchParams,
+  watchMode = false,
+}: Props) {
   const windowText = dataWindow.from && dataWindow.to ? `${dataWindow.from}~${dataWindow.to}` : null;
   const weakest = c.weakest;
 
@@ -45,6 +68,15 @@ export default function WeeklyNote({ consensus: c, editionLabel, editionWeekStar
         비교해 보세요.
       </p>
 
+      <div className="weekly-delta">
+        <p className="weekly-delta-line">
+          <strong>주간 AI 합의 변동 비교</strong> — 최근 {dataWindow.weeks}주 합의와 이번 회차({c.editionWeekStart ?? '최신'}) 단일 측정을 비교하면{' '}
+          <span className="wd-up">▲ 상승 후보 {c.risingTotal}곳</span> · <span className="wd-down">▼ 하락 후보 {c.coolingTotal}곳</span>입니다.
+          상승 후보는 이번 회차에 3곳 이상 언급됐지만 4주 합의는 3곳 이하인 곳, 하락 후보는 4주 합의 4곳 이상이었는데 이번 회차 언급이 1곳
+          이하로 빠진 곳입니다.
+        </p>
+      </div>
+
       <div className="weekly-grid">
         <div className="weekly-card">
           <p className="weekly-card-title">
@@ -76,24 +108,31 @@ export default function WeeklyNote({ consensus: c, editionLabel, editionWeekStar
         </div>
 
         <div className="weekly-card">
-          <p className="weekly-card-title">변동 가능성이 큰 카테고리</p>
-          <p className="weekly-card-sub">
-            최근 4주 동안 1곳의 AI만 언급한 비율(단독 추천)이 높을수록 다음 회차에 순위가 흔들리기 쉽습니다. 오늘의 코스는 이 중에서도 합의가
-            강한 후보를 우선 고릅니다.
+          <p className="weekly-card-title">
+            이번 회차 힘이 빠진 장소 <span className="h4-count">{c.coolingTotal}곳</span>
           </p>
-          <ul className="weekly-volatile">
-            {c.volatile.map((v) => (
-              <li key={v.kind}>
-                <span className="wv-label">{v.label}</span>
-                <span className="wv-bar" aria-hidden="true">
-                  <span style={{ width: `${Math.min(100, v.soloPct)}%` }} />
-                </span>
-                <span className="wv-num">
-                  단독 {v.soloPct}% · 평균 {v.avgModels}/{c.totalModels}곳
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="weekly-card-sub">
+            최근 4주 합의 4곳 이상이었는데 이번 회차(단일 측정) 언급이 1곳 이하로 빠진 곳 — 다음 회차 4주 합의에서 밀려날 수 있는 하락 후보입니다.
+          </p>
+          {c.cooling.length ? (
+            <ul className="weekly-list">
+              {c.cooling.map((p) => (
+                <li key={`cool-${p.id}-${p.categoryKey}`}>
+                  <span className="wl-name">
+                    {p.name} <span className="cp-tag">{p.categoryLabel}</span>
+                  </span>
+                  <span className="wl-meta">
+                    이번 회차 {p.recentModels}곳 · 4주 {p.capModels}곳 · {p.mentions}회 ·{' '}
+                    <a href={p.questionUrl} target="_blank" rel="noopener noreferrer">
+                      출처: GenRank.com <ArrowUpRight width={11} height={11} />
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="consensus-empty">이 지역은 이번 회차에 힘이 빠진 장소가 없습니다.</p>
+          )}
           <p className="weekly-card-foot">
             가장 갈리는 카테고리: <strong>{weakest.label}</strong> (단독 추천 {weakest.soloPct}%).{' '}
             {weakest.kind === 'dining'
@@ -102,6 +141,17 @@ export default function WeeklyNote({ consensus: c, editionLabel, editionWeekStar
           </p>
         </div>
       </div>
+
+      {watchParams && (
+        <EditionWatch
+          params={watchParams}
+          editionLabel={editionLabel}
+          editionWeekStart={editionWeekStart}
+          risingTotal={c.risingTotal}
+          coolingTotal={c.coolingTotal}
+          watchMode={watchMode}
+        />
+      )}
     </section>
   );
 }

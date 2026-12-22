@@ -3,6 +3,7 @@ import { findRegion, getRegionsLite } from '@/lib/snapshot';
 import { buildCourse, parseCourseQuery } from '@/lib/service';
 import { getLiveForecast } from '@/lib/weather';
 import { computeNationalConsensus } from '@/lib/consensus';
+import { getHomeInsights } from '@/lib/insights';
 import type { CoursePayload, LiveSummary } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -48,8 +49,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     }
   }
 
-  // 전국 12개 지역 1,992곳 실측 헤드라인 — 서버에서 계산해 첫 SSR HTML 상단에 그대로 노출
+  // 전국 12개 지역 1,992곳 실측 헤드라인 + 전수 인사이트 4가지 — 서버에서 계산해 첫 SSR HTML 상단에 그대로 노출
   const national = computeNationalConsensus();
+  const insights = getHomeInsights();
 
-  return <CourseExplorer regions={getRegionsLite()} initial={initial} initialLive={initialLive} national={national} />;
+  return (
+    <CourseExplorer
+      regions={getRegionsLite()}
+      initial={initial}
+      initialLive={initialLive}
+      national={national}
+      insights={insights}
+      initialFlags={{ replay: q.replay, watch: q.watch }}
+    />
+  );
 }

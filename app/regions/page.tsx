@@ -51,7 +51,10 @@ export default function RegionsPage() {
             <span className="brand-en">RAINY COURSE</span>
           </Link>
           <div className="masthead-right">
-            <span className="masthead-meta">GenRank.com API v2 × Open-Meteo</span>
+            <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
+            <Link className="masthead-link" href="/insights">
+              인사이트
+            </Link>
             <Link className="masthead-link" href="/">
               코스 짜기
             </Link>
@@ -255,11 +258,15 @@ export default function RegionsPage() {
             <p className="footer-links">
               <Link href="/">코스 짜기</Link>
               <span className="meta-dot">·</span>
-              <a href="/sitemap.xml">sitemap.xml</a>
+              <Link href="/insights">데이터 인사이트 4가지</Link>
               <span className="meta-dot">·</span>
-              <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener noreferrer">
-                출처: GenRank.com <ArrowUpRight width={12} height={12} />
-              </a>
+              <Link href="/category/cafe">카페</Link>
+              <span className="meta-dot">·</span>
+              <Link href="/category/dining">식당</Link>
+              <span className="meta-dot">·</span>
+              <Link href="/category/study">스터디카페</Link>
+              <span className="meta-dot">·</span>
+              <a href="/sitemap.xml">sitemap.xml</a>
             </p>
           </div>
           <div>

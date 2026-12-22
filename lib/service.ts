@@ -15,6 +15,10 @@ export interface CourseQuery {
   fresh: boolean;
   pins: Record<number, string>;
   avoid: string[];
+  /** URL 공유 파라미터 replay=1 — 저장한 코스를 오늘 기준으로 다시 짜서 비교 (재방문 이유) */
+  replay: boolean;
+  /** URL 공유 파라미터 watch=1 — 4주 회차 변경 알림이 켜진 링크 (주간 AI 합의 변동 비교) */
+  watch: boolean;
 }
 
 export const DEFAULT_QUERY: CourseQuery = {
@@ -27,6 +31,8 @@ export const DEFAULT_QUERY: CourseQuery = {
   fresh: false,
   pins: {},
   avoid: [],
+  replay: false,
+  watch: false,
 };
 
 /** URLSearchParams → 검증된 코스 쿼리. invalid=false면 잘못된 값을 조용히 기본값으로 바꾼다(첫 화면용). */
@@ -74,7 +80,11 @@ export function parseCourseQuery(params: URLSearchParams, strict = false): Cours
     .filter((s) => /^[A-Za-z0-9-]{1,64}$/.test(s))
     .slice(0, 12);
 
-  return { region, hours, transport, mode, seed, replan, fresh, pins, avoid };
+  // 재방문 이유 URL 공유 파라미터: ?replay=1 (저장 코스 리플레이) · ?watch=1 (4주 회차 변경 알림)
+  const replay = params.get('replay') === '1' || params.get('replay') === 'true';
+  const watch = params.get('watch') === '1' || params.get('watch') === 'true';
+
+  return { region, hours, transport, mode, seed, replan, fresh, pins, avoid, replay, watch };
 }
 
 export interface RegionResolution {

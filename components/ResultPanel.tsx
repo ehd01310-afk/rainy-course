@@ -38,6 +38,8 @@ interface Props {
   onToggleSave: () => void;
   onLiveMode: () => void;
   onRainMode: () => void;
+  /** ?watch=1 로 열린 링크 — 4주 회차 변경 알림 UI 강조 */
+  watchMode?: boolean;
 }
 
 function dateLabelKst(iso: string): string {
@@ -63,6 +65,7 @@ export default function ResultPanel({
   onToggleSave,
   onLiveMode,
   onRainMode,
+  watchMode = false,
 }: Props) {
   const [expandedAlt, setExpandedAlt] = useState<number | null>(null);
   const isBusy = busy !== null;
@@ -305,6 +308,16 @@ export default function ResultPanel({
         editionWeekStart={course.meta.editionWeekStart}
         editionNextWeekStart={course.meta.editionNextWeekStart}
         dataWindow={course.meta.dataWindow}
+        watchParams={{
+          region: course.params.region,
+          regionName: course.params.regionName,
+          shortName: course.params.shortName,
+          hours: course.params.hours,
+          transport: course.params.transport,
+          mode: course.params.mode,
+          seed: course.params.seed,
+        }}
+        watchMode={watchMode}
       />
 
       <ConsensusPanel consensus={course.consensus} national={national} />

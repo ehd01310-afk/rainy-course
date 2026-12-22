@@ -208,6 +208,9 @@ export interface ConsensusGap {
   /** 이번 회차(단일 측정)에서 3곳 이상 AI가 언급했지만 4주 합의는 3곳 이하인 장소 */
   rising: ConsensusPlaceRef[];
   risingTotal: number;
+  /** 최근 4주 합의 4곳 이상이었는데 이번 회차(단일 측정) 언급이 1곳 이하로 빠진 하락 후보 */
+  cooling: ConsensusPlaceRef[];
+  coolingTotal: number;
   volatile: ConsensusCategoryRow[];
   questionLinks: ConsensusQuestionLink[];
   editionLabel: string;
@@ -230,6 +233,8 @@ export interface NationalConsensus {
   gapPp: number;
   risingTotal: number;
   rising: ConsensusPlaceRef[];
+  coolingTotal: number;
+  cooling: ConsensusPlaceRef[];
   editionLabel: string;
   editionWeekStart: string | null;
   dataWindow: { from: string | null; to: string | null; weeks: number };
