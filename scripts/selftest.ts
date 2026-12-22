@@ -44,6 +44,14 @@ for (const region of snapshot.regions) {
       assert(stops.every((s) => s.place.questionUrl.startsWith('https://www.genrank.com/ko-kr/q/')), `${tag}: 출처 링크`);
       assert(stops.every((s) => s.alternatives.length >= 3), `${tag}: 대안 부족`);
       assert(c.course.explanation.length >= 2, `${tag}: 설명 부족`);
+      assert(c.risk.score >= 0 && c.risk.score <= 100, `${tag}: 비 노출 점수 범위 ${c.risk.score}`);
+      assert(c.risk.components.length === 3, `${tag}: 리스크 구성요소 3개가 아님`);
+      assert(
+        c.consensus.all.total === c.consensus.places &&
+          c.consensus.all.strong + c.consensus.all.partial + c.consensus.all.solo === c.consensus.all.total,
+        `${tag}: 합의 집계 불일치`,
+      );
+      assert(c.consensus.topConsensus.every((p) => p.questionUrl.startsWith('https://www.genrank.com/ko-kr/q/')), `${tag}: 합의 장소 출처 링크`);
     }
   }
 }
@@ -60,7 +68,7 @@ assert(avoided.course.stops[0].place.id !== a.course.stops[0].place.id, 'avoid: 
 const replan = planCourse(getSimForecast(now, 8, 'squall'), { ...baseOpts, seed: 1, replan: true });
 assert(replan.course.routeLine !== a.course.routeLine, 'replan: 결과가 그대로');
 
-console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 7 + 4}개`);
+console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 11 + 4}개`);
 if (failures.length) {
   console.error('실패:');
   for (const f of failures.slice(0, 20)) console.error(' -', f);

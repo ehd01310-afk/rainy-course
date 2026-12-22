@@ -23,6 +23,7 @@ export const metadata: Metadata = {
     images: ['/og.png'],
   },
   robots: { index: true, follow: true },
+  alternates: { canonical: '/' },
 };
 
 export const viewport: Viewport = {

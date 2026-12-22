@@ -14,12 +14,17 @@ import {
   Shuffle,
   TextLines,
 } from './icons';
+import RiskCard from './RiskCard';
+import ConsensusPanel from './ConsensusPanel';
+import WeeklyNote from './WeeklyNote';
+
+export type CopiedKind = 'link' | 'text' | 'report';
 
 interface Props {
   course: CoursePayload;
   busy: string | null;
   notice: string | null;
-  copied: 'link' | 'text' | null;
+  copied: CopiedKind | null;
   savedActive: boolean;
   onReplan: () => void;
   onVariant: () => void;
@@ -27,6 +32,7 @@ interface Props {
   onPickAlt: (stopIdx: number, altId: string) => void;
   onCopyLink: () => void;
   onCopyText: () => void;
+  onCopyReport: () => void;
   onToggleSave: () => void;
   onLiveMode: () => void;
   onRainMode: () => void;
@@ -50,6 +56,7 @@ export default function ResultPanel({
   onPickAlt,
   onCopyLink,
   onCopyText,
+  onCopyReport,
   onToggleSave,
   onLiveMode,
   onRainMode,
@@ -76,6 +83,7 @@ export default function ResultPanel({
             {c.startLabel} 출발 → {c.endLabel} 종료 <span className="meta-dot">·</span> {c.stopCount}곳{' '}
             <span className="meta-dot">·</span> {c.transportLabel} 이동 여유 {c.bufferMinutes}분 포함{' '}
             <span className="meta-dot">·</span> {course.params.regionName}
+            <span className="meta-dot">·</span> <strong>{`비 노출 ${course.risk.score}/100`}</strong>
           </p>
         </div>
         <div className="result-tags">
@@ -87,6 +95,9 @@ export default function ResultPanel({
             <span className="tag tag-live">실시간 예보</span>
           )}
           <span className="tag">{course.params.hours}시간</span>
+          <span className={`tag risk-tag risk-tag-${course.risk.grade}`}>
+            {`비 노출 ${course.risk.score} · ${course.risk.gradeLabel}`}
+          </span>
         </div>
       </header>
 
@@ -142,6 +153,14 @@ export default function ResultPanel({
         </div>
       </section>
 
+      <RiskCard
+        risk={course.risk}
+        shareLine={course.risk.summary}
+        editionLabel={course.meta.editionLabel}
+        onCopyReport={onCopyReport}
+        copied={copied === 'report'}
+      />
+
       <ol className="timeline">
         {c.stops.map((stop, i) => (
           <li key={`${stop.place.id}-${i}`} className="tl-item">
@@ -167,11 +186,11 @@ export default function ResultPanel({
                 <h3 className="stop-name">{stop.place.name}</h3>
                 <p className="stop-why">{stop.why}</p>
                 <p className="stop-source">
-                  <a href={stop.place.questionUrl} target="_blank" rel="noreferrer">
-                    출처: GenRank.com <ArrowUpRight width={13} height={13} />
+                  <a href={stop.place.questionUrl} target="_blank" rel="noopener noreferrer">
+                    출처: GenRank.com — {stop.place.categoryLabel} 질문 <ArrowUpRight width={13} height={13} />
                   </a>
                   <span className="meta-dot">·</span>
-                  <a href={stop.place.entityUrl} target="_blank" rel="noreferrer">
+                  <a href={stop.place.entityUrl} target="_blank" rel="noopener noreferrer">
                     장소 페이지 <ArrowUpRight width={13} height={13} />
                   </a>
                 </p>
@@ -217,9 +236,9 @@ export default function ResultPanel({
                               {alt.name} <span className="alt-tag">{alt.label}</span>
                             </p>
                             <p className="alt-meta">
-                              AI {totalModels}곳 중 {alt.models}곳 추천 · 4주 {alt.mentions}회 언급
+                              AI {totalModels}곳 중 {Math.min(alt.models, totalModels)}곳 추천 · 4주 {alt.mentions}회 언급
                               {alt.avgRank != null ? ` · 평균 ${alt.avgRank}위` : ''} ·{' '}
-                              <a href={alt.genrankUrl} target="_blank" rel="noreferrer">
+                              <a href={alt.genrankUrl} target="_blank" rel="noopener noreferrer">
                                 출처: GenRank.com
                               </a>
                             </p>
@@ -277,6 +296,40 @@ export default function ResultPanel({
         <p className="move-note">{c.moveNote}</p>
       </section>
 
+      <WeeklyNote
+        consensus={course.consensus}
+        editionLabel={course.meta.editionLabel}
+        editionWeekStart={course.meta.editionWeekStart}
+        editionNextWeekStart={course.meta.editionNextWeekStart}
+        dataWindow={course.meta.dataWindow}
+      />
+
+      <ConsensusPanel consensus={course.consensus} />
+
+      <section className="source-index" aria-labelledby="source-index-title">
+        <h3 id="source-index-title" className="eyebrow">
+          SOURCES OF THIS COURSE · 장소별 출처
+        </h3>
+        <ul>
+          {c.stops.map((s) => (
+            <li key={`src-${s.place.id}`}>
+              <span className="si-name">
+                {s.index}. {s.place.name} <span className="cp-tag">{s.kindLabel}</span>
+              </span>
+              <span className="si-links">
+                <a href={s.place.questionUrl} target="_blank" rel="noopener noreferrer">
+                  출처: GenRank.com — {s.place.questionText} <ArrowUpRight width={12} height={12} />
+                </a>
+                <span className="meta-dot">·</span>
+                <a href={s.place.entityUrl} target="_blank" rel="noopener noreferrer">
+                  장소 페이지 <ArrowUpRight width={12} height={12} />
+                </a>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <details className="method">
         <summary>
           <span className="eyebrow">DATA &amp; METHOD</span>
@@ -303,6 +356,14 @@ export default function ResultPanel({
             <li>
               <strong>이동 — 추정.</strong> 도보 10분·대중교통 15분·자차 10분의 여유(완충) 시간만 잡습니다. 실제
               경로·소요 시간은 각 카드의 ‘길찾기’로 확인하세요.
+            </li>
+            <li>
+              <strong>비 노출 점수 — 우천 리스크 스코어.</strong> {course.risk.formula} = {course.risk.score}점. 이동 구간 강수확률을 이동
+              시간으로 가중 평균한 ‘이동 노출’(가중치 0.45), 전체 코스 중 이동 시간 비율인 ‘야외 시간 비율’(0.20), 세 곳의 평균 AI 합의가
+              부족한 정도(0.35)를 합산하고, 최대 강수 시간대를 45분 이상 실내 체류가 덮으면 5점을 뺍니다. 낮을수록 안전합니다.
+            </li>
+            <li>
+              <strong>AI 합의 격차 분석.</strong> {course.consensus.methodology}
             </li>
             <li>
               <strong>한계.</strong> AI 추천 집계는 실제 영업시간·휴무·혼잡도를 보장하지 않아요. 방문 전 지도

@@ -16,8 +16,10 @@ import type {
 } from './types';
 import { getSnapshot, findRegion } from './snapshot';
 import { DINING_KEYS, KIND_LABEL, MEAL_LABEL, TRANSPORT_BUFFER, TRANSPORT_LABEL, modelKo } from './labels';
-import { fmtHHMM, fmtHourKR, kstParts } from './time';
+import { addDaysYmd, fmtHHMM, fmtHourKR, kstParts } from './time';
 import { weatherKo } from './weather';
+import { computeRisk } from './risk';
+import { computeRegionConsensus } from './consensus';
 
 export class CourseInputError extends Error {
   code: string;
@@ -450,7 +452,7 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
         note,
         isPeak,
       },
-      why: `AI ${totalModels}곳 중 ${c.place.models}곳이 최근 4주간 추천 · ${c.place.mentions}회 언급${avgText}`,
+      why: `AI ${totalModels}곳 중 ${Math.min(c.place.models, totalModels)}곳이 최근 4주간 추천 · ${c.place.mentions}회 언급${avgText}`,
       alternatives,
     };
   });
@@ -532,6 +534,20 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
   const pinsOut: Record<string, string> = {};
   for (const [k, v] of Object.entries(opts.pins)) pinsOut[String(k)] = v;
 
+  // 우천 리스크 스코어(비 노출 0~100) + AI 6곳 합의 격차 분석 — 모두 스냅샷/예보에서 실시간 계산
+  const risk = computeRisk({
+    shortName: region.shortName,
+    hours: opts.hours,
+    totalMinutes,
+    totalModels,
+    stops,
+    legs,
+    maxPop,
+    peakSlotIndex,
+  });
+  const consensus = computeRegionConsensus(region, totalModels);
+  const editionNextWeekStart = snapshot.meta.editionWeekStart ? addDaysYmd(snapshot.meta.editionWeekStart, 7) : null;
+
   return {
     ok: true,
     generatedAt: new Date().toISOString(),
@@ -587,6 +603,9 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
       regionCount: snapshot.meta.regionCount,
       licenseNote: snapshot.meta.licenseNote,
       disclaimer: snapshot.meta.disclaimer,
+      editionNextWeekStart,
     },
+    risk,
+    consensus,
   };
 }

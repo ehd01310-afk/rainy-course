@@ -1,20 +1,25 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CoursePayload,
   LiveSummary,
+  RecentCourse,
   RegionLite,
   SavedCourse,
   Transport,
   WeatherMode,
 } from '@/lib/types';
+import { buildEvacReportText } from '@/lib/report';
 import CourseForm, { type Draft } from './CourseForm';
-import ResultPanel from './ResultPanel';
+import ResultPanel, { type CopiedKind } from './ResultPanel';
 import SavedPanel from './SavedPanel';
-import { CloudRain, LogoMark } from './icons';
+import { ArrowRight, CloudRain, LogoMark } from './icons';
 
 const STORAGE_KEY = 'rainy-course.saved.v1';
+const RECENT_KEY = 'rainy-course.recent.v1';
+const SLOW_MS = 1200;
 
 interface Props {
   regions: RegionLite[];
@@ -22,7 +27,7 @@ interface Props {
   initialLive: LiveSummary | null;
 }
 
-type BusyKind = 'plan' | 'replan' | 'variant' | 'swap' | 'alt' | 'live' | 'rain' | 'load';
+type BusyKind = 'plan' | 'replan' | 'variant' | 'swap' | 'alt' | 'live' | 'rain' | 'load' | 'recover';
 
 interface CourseRequest {
   region: string;
@@ -33,6 +38,19 @@ interface CourseRequest {
   replan?: boolean;
   pins?: Record<number, string>;
   avoid?: string[];
+}
+
+interface Failure {
+  code: string;
+  message: string;
+}
+
+class CourseFetchError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 function buildParams(q: CourseRequest): URLSearchParams {
@@ -64,6 +82,20 @@ function savedSignature(item: {
   return `${item.params.region}|${item.params.hours}|${item.params.transport}|${item.params.mode}|${item.params.seed}|${names}`;
 }
 
+function recentSignature(item: {
+  params: { region: string; hours: number; transport: string; mode: string; seed: number; replan?: boolean };
+  routeLine: string;
+}): string {
+  return `${item.params.region}|${item.params.hours}|${item.params.transport}|${item.params.mode}|${item.params.seed}|${item.params.replan ? 1 : 0}|${item.routeLine}`;
+}
+
+function courseSignature(p: CoursePayload): string {
+  return recentSignature({
+    params: p.params,
+    routeLine: p.course.stops.map((s) => s.place.name).join('>'),
+  });
+}
+
 function buildShareText(course: CoursePayload): string {
   const c = course.course;
   const w = course.weather;
@@ -73,6 +105,7 @@ function buildShareText(course: CoursePayload): string {
     `${c.startLabel}–${c.endLabel} · ${c.transportLabel} 이동 여유 ${c.bufferMinutes}분 포함 · ${course.params.regionName}`,
   );
   lines.push(`날씨: ${w.label} · ${w.window.summary}`);
+  lines.push(`비 노출 점수: ${course.risk.score}/100 (${course.risk.gradeLabel})`);
   lines.push('');
   c.stops.forEach((s, i) => {
     lines.push(`${s.index}. ${s.startLabel}–${s.endLabel} ${s.kindLabel} — ${s.place.name}`);
@@ -135,6 +168,22 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function dateKo(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function deltaText(delta: number): string {
+  if (delta === 0) return '변동 없음';
+  return delta > 0 ? `${delta}점 높아짐` : `${-delta}점 낮아짐`;
+}
+
+function deltaWord(delta: number): string {
+  if (delta === 0) return '변동 없음';
+  return delta > 0 ? `${delta}점 높음` : `${-delta}점 낮음`;
+}
+
 export default function CourseExplorer({ regions, initial, initialLive }: Props) {
   const [draft, setDraft] = useState<Draft>(() => ({
     region: initial?.params.region ?? 'ulsan',
@@ -144,10 +193,12 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
   }));
   const [course, setCourse] = useState<CoursePayload | null>(initial);
   const [busy, setBusy] = useState<BusyKind | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [fail, setFail] = useState<Failure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'link' | 'text' | null>(null);
+  const [copied, setCopied] = useState<CopiedKind | null>(null);
   const [saved, setSaved] = useState<SavedCourse[]>([]);
+  const [recent, setRecent] = useState<RecentCourse[]>([]);
   const [live, setLive] = useState<LiveSummary | null>(initialLive);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -162,7 +213,63 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
     } catch {
       /* localStorage 사용 불가 환경 무시 */
     }
+    try {
+      const rawRecent = window.localStorage.getItem(RECENT_KEY);
+      if (rawRecent) {
+        const arr = JSON.parse(rawRecent);
+        if (Array.isArray(arr)) setRecent(arr as RecentCourse[]);
+      }
+    } catch {
+      /* 무시 */
+    }
   }, []);
+
+  // 1.2초 이상 걸리면 로딩 안내 + 스켈레톤 표시
+  useEffect(() => {
+    if (!busy) {
+      setSlow(false);
+      return;
+    }
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, [busy]);
+
+  // 최근 본 코스 기록 (프라이버시: 브라우저 localStorage에만 보관)
+  useEffect(() => {
+    if (!course) return;
+    const item: RecentCourse = {
+      id: `${Date.now()}`,
+      viewedAt: new Date().toISOString(),
+      params: {
+        region: course.params.region,
+        regionName: course.params.regionName,
+        hours: course.params.hours,
+        transport: course.params.transport,
+        mode: course.params.mode,
+        seed: course.params.seed,
+        replan: course.params.replan,
+      },
+      title: course.course.headline,
+      routeLine: course.course.routeLine,
+      riskScore: course.risk.score,
+      riskGradeLabel: course.risk.gradeLabel,
+      strongStops: course.risk.strongStops,
+      stopCount: course.risk.stopCount,
+    };
+    setRecent((prev) => {
+      const sig = recentSignature(item);
+      if (prev[0] && recentSignature(prev[0]) === sig) return prev;
+      return [item, ...prev.filter((x) => recentSignature(x) !== sig)].slice(0, 5);
+    });
+  }, [course]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+    } catch {
+      /* 무시 */
+    }
+  }, [recent]);
 
   // 지역이 바뀌면 실시간 날씨 칩 갱신
   useEffect(() => {
@@ -201,16 +308,43 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
   }, []);
 
   const fetchCourse = useCallback(async (q: CourseRequest): Promise<CoursePayload> => {
-    const res = await fetch(`/api/course?${buildParams(q).toString()}`, { cache: 'no-store' });
+    let res: Response;
+    try {
+      res = await fetch(`/api/course?${buildParams(q).toString()}`, { cache: 'no-store' });
+    } catch {
+      throw new CourseFetchError('NETWORK', '네트워크에 연결하지 못했어요.');
+    }
     let data: unknown = null;
     try {
       data = await res.json();
     } catch {
       /* 본문 없음 */
     }
-    const obj = data as Partial<CoursePayload> & { error?: string };
-    if (!res.ok || !obj?.ok) throw new Error(obj?.error || '코스를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
-    return data as CoursePayload;
+    const obj = data as Partial<CoursePayload> & { error?: string; code?: string };
+    if (!res.ok || !obj?.ok) {
+      const code = obj?.code || `HTTP_${res.status}`;
+      if (code === 'NO_DATA' || code === 'EMPTY_RESULT') {
+        throw new CourseFetchError('NO_DATA', '이 조건에 맞는 실내 장소가 부족해요.');
+      }
+      throw new CourseFetchError(code, obj?.error || '코스를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    }
+    const ok = data as CoursePayload;
+    if (!ok.course || !ok.course.stops || ok.course.stops.length === 0) {
+      throw new CourseFetchError('NO_DATA', '이 조건에 맞는 실내 장소가 부족해요.');
+    }
+    return ok;
+  }, []);
+
+  const registerFailure = useCallback((e: unknown, fallback: string) => {
+    const code = e instanceof CourseFetchError ? e.code : 'UNKNOWN';
+    const message = e instanceof Error ? e.message : fallback;
+    setFail({ code, message });
+    if (code === 'NO_DATA') {
+      // 빈 결과: 기존 코스를 지우고 전용 빈 상태 UI를 보여 준다
+      setCourse(null);
+      setNotice(null);
+    }
+    // 그 외 오류: 이미 스냅샷으로 만든 코스가 있으면 그대로 두고 상단 배너로 알린다
   }, []);
 
   const syncUrl = useCallback((p: CoursePayload) => {
@@ -222,6 +356,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
         mode: p.params.mode,
         seed: String(p.params.seed),
       });
+      if (p.params.replan) usp.set('replan', '1');
       window.history.replaceState(null, '', `${window.location.pathname}?${usp.toString()}`);
     } catch {
       /* 무시 */
@@ -235,7 +370,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
     }
   }, []);
 
-  const flashCopied = useCallback((kind: 'link' | 'text') => {
+  const flashCopied = useCallback((kind: CopiedKind) => {
     setCopied(kind);
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(null), 2200);
@@ -243,7 +378,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
 
   const handlePlan = useCallback(async () => {
     setBusy('plan');
-    setError(null);
+    setFail(null);
     setNotice(null);
     try {
       const next = await fetchCourse({ ...draft, seed: 0 });
@@ -257,11 +392,42 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
       syncUrl(next);
       scrollToResult();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '코스를 만들지 못했어요.');
+      registerFailure(e, '코스를 만들지 못했어요.');
     } finally {
       setBusy(null);
     }
-  }, [draft, fetchCourse, scrollToResult, syncUrl]);
+  }, [draft, fetchCourse, registerFailure, scrollToResult, syncUrl]);
+
+  const handleRecover = useCallback(
+    async (hours: 2 | 3 | 4 = 3) => {
+      setBusy('recover');
+      setFail(null);
+      setNotice(null);
+      const nextDraft: Draft = {
+        region: draft.region || 'ulsan',
+        hours,
+        transport: draft.transport || 'walk',
+        mode: 'rain',
+      };
+      try {
+        const next = await fetchCourse({ ...nextDraft, seed: 0 });
+        setDraft({
+          region: next.params.region,
+          hours: next.params.hours,
+          transport: next.params.transport,
+          mode: next.params.mode,
+        });
+        setCourse(next);
+        syncUrl(next);
+        scrollToResult();
+      } catch (e) {
+        registerFailure(e, '코스를 만들지 못했어요.');
+      } finally {
+        setBusy(null);
+      }
+    },
+    [draft.region, draft.transport, fetchCourse, registerFailure, scrollToResult, syncUrl],
+  );
 
   const handleModeSwitch = useCallback(
     async (mode: WeatherMode) => {
@@ -270,7 +436,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
         return;
       }
       setBusy(mode === 'live' ? 'live' : 'rain');
-      setError(null);
+      setFail(null);
       setNotice(null);
       try {
         const p = course.params;
@@ -280,23 +446,24 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           transport: p.transport,
           mode,
           seed: p.seed,
+          replan: p.replan,
         });
         setCourse(next);
         setDraft({ region: next.params.region, hours: next.params.hours, transport: next.params.transport, mode });
         syncUrl(next);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '코스를 만들지 못했어요.');
+        registerFailure(e, '코스를 만들지 못했어요.');
       } finally {
         setBusy(null);
       }
     },
-    [course, fetchCourse, syncUrl],
+    [course, fetchCourse, registerFailure, syncUrl],
   );
 
   const handleVariant = useCallback(async () => {
     if (!course) return;
     setBusy('variant');
-    setError(null);
+    setFail(null);
     try {
       const p = course.params;
       const next = await fetchCourse({
@@ -305,23 +472,24 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
         transport: p.transport,
         mode: p.mode,
         seed: p.seed + 1,
+        replan: p.replan,
       });
       setCourse(next);
       setNotice(`다음 순번의 후보로 새로 골랐어요 — ${next.course.routeLine}`);
       syncUrl(next);
       scrollToResult();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '코스를 만들지 못했어요.');
+      registerFailure(e, '코스를 만들지 못했어요.');
     } finally {
       setBusy(null);
     }
-  }, [course, fetchCourse, scrollToResult, syncUrl]);
+  }, [course, fetchCourse, registerFailure, scrollToResult, syncUrl]);
 
   const handleReplan = useCallback(async () => {
     if (!course) return;
     const prev = course;
     setBusy('replan');
-    setError(null);
+    setFail(null);
     try {
       const p = course.params;
       const next = await fetchCourse({
@@ -338,11 +506,11 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
       syncUrl(next);
       scrollToResult();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '코스를 다시 짜지 못했어요.');
+      registerFailure(e, '코스를 다시 짜지 못했어요.');
     } finally {
       setBusy(null);
     }
-  }, [course, fetchCourse, scrollToResult, syncUrl]);
+  }, [course, fetchCourse, registerFailure, scrollToResult, syncUrl]);
 
   const pinsExcept = useCallback((current: CoursePayload, except: number): Record<number, string> => {
     const pins: Record<number, string> = {};
@@ -358,7 +526,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
       const stop = course.course.stops[stopIdx];
       if (!stop) return;
       setBusy('swap');
-      setError(null);
+      setFail(null);
       try {
         const p = course.params;
         const next = await fetchCourse({
@@ -367,6 +535,8 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           transport: p.transport,
           mode: p.mode,
           seed: p.seed,
+          // ‘비 피해 다시 짜기’(replan) 이후에도 소나기 시나리오와 나머지 두 곳의 순서를 그대로 유지한다
+          replan: p.replan,
           pins: pinsExcept(course, stopIdx),
           avoid: [stop.place.id],
         });
@@ -378,12 +548,12 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           setNotice('바꿀 수 있는 다른 후보가 없어요. ‘대안’ 목록이나 ‘다른 코스 보기’를 눌러 보세요.');
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : '장소를 바꾸지 못했어요.');
+        registerFailure(e, '장소를 바꾸지 못했어요.');
       } finally {
         setBusy(null);
       }
     },
-    [course, fetchCourse, pinsExcept],
+    [course, fetchCourse, pinsExcept, registerFailure],
   );
 
   const handlePickAlt = useCallback(
@@ -392,7 +562,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
       const stop = course.course.stops[stopIdx];
       if (!stop) return;
       setBusy('alt');
-      setError(null);
+      setFail(null);
       try {
         const p = course.params;
         const pins = pinsExcept(course, stopIdx);
@@ -403,23 +573,22 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           transport: p.transport,
           mode: p.mode,
           seed: p.seed,
+          replan: p.replan,
           pins,
         });
         const newStop = next.course.stops[stopIdx];
         setCourse(next);
         if (newStop) setNotice(`‘${stop.place.name}’ 대신 ‘${newStop.place.name}’${josaRo(newStop.place.name)} 바꿨어요.`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '장소를 바꾸지 못했어요.');
+        registerFailure(e, '장소를 바꾸지 못했어요.');
       } finally {
         setBusy(null);
       }
     },
-    [course, fetchCourse, pinsExcept],
+    [course, fetchCourse, pinsExcept, registerFailure],
   );
 
-  const handleCopyLink = useCallback(async () => {
-    if (!course) return;
-    const p = course.params;
+  const courseUrl = useCallback((p: CoursePayload['params']): string => {
     const usp = new URLSearchParams({
       region: p.region,
       hours: String(p.hours),
@@ -427,11 +596,16 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
       mode: p.mode,
       seed: String(p.seed),
     });
-    const url = `${window.location.origin}${window.location.pathname}?${usp.toString()}`;
-    const ok = await copyText(url);
+    if (p.replan) usp.set('replan', '1');
+    return `${window.location.origin}${window.location.pathname}?${usp.toString()}`;
+  }, []);
+
+  const handleCopyLink = useCallback(async () => {
+    if (!course) return;
+    const ok = await copyText(courseUrl(course.params));
     setNotice(ok ? '링크를 복사했어요. 열면 지금과 같은 조건으로 코스를 다시 짭니다.' : '링크를 복사하지 못했어요. 주소창의 주소를 복사해 주세요.');
     if (ok) flashCopied('link');
-  }, [course, flashCopied]);
+  }, [course, courseUrl, flashCopied]);
 
   const handleCopyText = useCallback(async () => {
     if (!course) return;
@@ -439,6 +613,17 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
     setNotice(ok ? '코스 텍스트를 복사했어요. 메신저에 붙여 넣어 보세요. (출처 표기 포함)' : '텍스트를 복사하지 못했어요.');
     if (ok) flashCopied('text');
   }, [course, flashCopied]);
+
+  const handleCopyReport = useCallback(async () => {
+    if (!course) return;
+    const ok = await copyText(buildEvacReportText(course, courseUrl(course.params)));
+    setNotice(
+      ok
+        ? '대피 리포트를 복사했어요. “울산 3시간 · 비 노출 NN/100 · AI 6곳 중 N곳 합의 장소 3곳” 요약과 코스 링크가 함께 들어 있어요.'
+        : '대피 리포트를 복사하지 못했어요.',
+    );
+    if (ok) flashCopied('report');
+  }, [course, courseUrl, flashCopied]);
 
   // 현재 코스가 저장되어 있는지
   const currentSig = useMemo(() => {
@@ -472,12 +657,16 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
         transport: course.params.transport,
         mode: course.params.mode,
         seed: course.params.seed,
+        replan: course.params.replan,
       },
       title: course.course.headline,
       routeLine: course.course.routeLine,
       stops: course.course.stops.map((s) => ({ time: s.startLabel, kindLabel: s.kindLabel, name: s.place.name })),
       maxPop: course.weather.window.maxPop,
       simulated: course.weather.simulated,
+      riskScore: course.risk.score,
+      riskGradeLabel: course.risk.gradeLabel,
+      riskSummary: course.risk.summary,
     };
     persistSaved([item, ...saved].slice(0, 10));
     setNotice('이 브라우저에 저장했어요. 아래 ‘저장한 코스’에서 다시 불러올 수 있어요.');
@@ -486,7 +675,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
   const handleLoadSaved = useCallback(
     async (item: SavedCourse) => {
       setBusy('load');
-      setError(null);
+      setFail(null);
       setNotice(null);
       setDraft({
         region: item.params.region,
@@ -501,18 +690,52 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           transport: item.params.transport,
           mode: item.params.mode,
           seed: item.params.seed,
+          replan: item.params.replan,
         });
         setCourse(next);
         syncUrl(next);
         setNotice('저장한 코스를 불러왔어요. 지금 시각과 날씨 기준으로 다시 짰어요.');
         scrollToResult();
       } catch (e) {
-        setError(e instanceof Error ? e.message : '저장한 코스를 불러오지 못했어요.');
+        registerFailure(e, '저장한 코스를 불러오지 못했어요.');
       } finally {
         setBusy(null);
       }
     },
-    [fetchCourse, scrollToResult, syncUrl],
+    [fetchCourse, registerFailure, scrollToResult, syncUrl],
+  );
+
+  const handleOpenRecent = useCallback(
+    async (item: RecentCourse) => {
+      setBusy('load');
+      setFail(null);
+      setNotice(null);
+      setDraft({
+        region: item.params.region,
+        hours: item.params.hours,
+        transport: item.params.transport,
+        mode: item.params.mode,
+      });
+      try {
+        const next = await fetchCourse({
+          region: item.params.region,
+          hours: item.params.hours,
+          transport: item.params.transport,
+          mode: item.params.mode,
+          seed: item.params.seed,
+          replan: item.params.replan,
+        });
+        setCourse(next);
+        syncUrl(next);
+        setNotice('지난번에 본 코스를 지금 시각·날씨 기준으로 다시 열었어요.');
+        scrollToResult();
+      } catch (e) {
+        registerFailure(e, '지난번 코스를 불러오지 못했어요.');
+      } finally {
+        setBusy(null);
+      }
+    },
+    [fetchCourse, registerFailure, scrollToResult, syncUrl],
   );
 
   const handleDeleteSaved = useCallback(
@@ -525,17 +748,33 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
   const meta = course?.meta;
   const liveMatches = live && live.region === draft.region ? live : null;
 
+  // 재방문 비교: 지금과 다른 최근 본 코스 1건 + 저장한 코스 1건
+  const curSig = useMemo(() => (course ? courseSignature(course) : null), [course]);
+  const prevRecent = useMemo(() => (curSig ? recent.find((r) => recentSignature(r) !== curSig) ?? null : null), [recent, curSig]);
+  const compareSaved = useMemo(() => {
+    if (!course) return null;
+    return saved.find((s) => s.riskScore != null && savedSignature(s) !== currentSig) ?? null;
+  }, [course, currentSig, saved]);
+
+  const showEmpty = fail?.code === 'NO_DATA' && !course;
+  const showLoading = !!busy && slow;
+  const showFallbackBanner = !!fail && fail.code !== 'NO_DATA' && !!course;
+  const showErrorState = !!fail && fail.code !== 'NO_DATA' && !course;
+
   return (
     <div className="app">
       <header className="masthead">
         <div className="masthead-inner">
-          <a className="brand" href="/" aria-label="우천 코스 홈">
+          <Link className="brand" href="/" aria-label="우천 코스 홈">
             <LogoMark />
             <span className="brand-name">우천 코스</span>
             <span className="brand-en">RAINY COURSE</span>
-          </a>
+          </Link>
           <div className="masthead-right">
             <span className="masthead-meta">GenRank.com API v2 × Open-Meteo</span>
+            <Link className="masthead-link" href="/regions">
+              지역별 코스
+            </Link>
             <a className="masthead-link" href="#saved">
               저장한 코스
               {saved.length > 0 && <span className="count">{saved.length}</span>}
@@ -557,6 +796,10 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           출발 지역과 남은 시간만 고르세요. AI 여러 곳이 함께 추천한 카페·식당·스터디카페 가운데, 강수확률이 가장 높은
           시간에 가장 오래 머물도록 세 곳을 고르고 순서까지 맞춰 드립니다.
         </p>
+        <p className="hero-moment">
+          <strong>이럴 때 씁니다 —</strong> 토요일 오후 2시, 갑자기 비가 온다는 예보를 본 20~30대 직장인·커플이 앞으로 3시간 동안
+          광고 없는 실내 세 곳을 급히 찾을 때. 지역과 남은 시간만 고르면 끝납니다.
+        </p>
         <div className="hero-weather" aria-live="polite">
           <CloudRain width={16} height={16} />
           {liveMatches ? (
@@ -575,6 +818,11 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
             <span className="hw-src">실시간 날씨를 불러오는 중…</span>
           )}
         </div>
+        <p className="hero-region-link">
+          <Link href="/regions">
+            지역별 비 오는 날 코스 12개 지역 보기 <ArrowRight width={14} height={14} />
+          </Link>
+        </p>
       </section>
 
       <div className="shell">
@@ -591,22 +839,107 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
             <span className="step-index">02</span>
             <p>
               마음에 들면 <strong>저장</strong>하거나 <strong>링크 복사</strong>로 친구에게 보내세요. 비 예보가 바뀌면{' '}
-              <strong>비 피해 다시 짜기</strong>로 강수 시간대에 맞춰 순서를 다시 맞춥니다.
+              <strong>비 피해 다시 짜기</strong>로 강수 시간대에 맞춰 순서를 다시 맞춥니다. 결과 아래에는{' '}
+              <strong>AI 6곳 합의 격차 분석</strong>과 <strong>비 노출 점수</strong>, <strong>매주 월요일 새 회차</strong> 안내가 이어집니다.
             </p>
           </div>
         </aside>
 
         <main className="result-col" ref={resultRef}>
-          {error && (
-            <div className="alert" role="alert">
-              <span>{error}</span>
+          {showFallbackBanner && fail && (
+            <div className="alert alert-fallback" role="alert">
+              <span>
+                외부 API 응답이 지연되어 저장된 스냅샷({meta?.editionLabel ?? '2026-12-20 회차'})으로 대신 보여 드려요.
+                {fail.message ? ` (${fail.message})` : ''}
+              </span>
               <button type="button" className="link-action" onClick={handlePlan} disabled={busy !== null}>
                 다시 시도
               </button>
             </div>
           )}
 
-          {course ? (
+          {course && (prevRecent || (compareSaved && compareSaved.riskScore != null)) && (
+            <section className="revisit" aria-labelledby="revisit-title">
+              <p className="eyebrow" id="revisit-title">
+                WELCOME BACK · 다시 오셨네요
+              </p>
+              {prevRecent && (
+                <div className="revisit-row">
+                  <p>
+                    지난번에 본 <strong>{prevRecent.title}</strong>({dateKo(prevRecent.viewedAt)})의 비 노출 점수는{' '}
+                    <strong>{prevRecent.riskScore}/100</strong> — 지금 조건은 <strong>{course.risk.score}/100</strong> (
+                    {deltaWord(course.risk.score - prevRecent.riskScore)}).
+                  </p>
+                  <button type="button" className="link-action" onClick={() => handleOpenRecent(prevRecent)} disabled={busy !== null}>
+                    지난 코스 다시 열기
+                  </button>
+                </div>
+              )}
+              {compareSaved && compareSaved.riskScore != null && (
+                <div className="revisit-row">
+                  <p>
+                    저장한 코스 <strong>{compareSaved.title}</strong>는 <strong>{compareSaved.riskScore}/100</strong> — 지금 코스는{' '}
+                    <strong>{course.risk.score}/100</strong> ({deltaWord(course.risk.score - compareSaved.riskScore)}).
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {showLoading ? (
+            <div className="state-card state-loading" role="status" aria-live="polite">
+              <p className="eyebrow">LOADING · 계산 중</p>
+              <p className="state-title">AI 합의 데이터와 예보를 확인하고 있어요…</p>
+              <p className="state-sub">
+                GenRank.com 최근 4주 합의와 Open-Meteo 강수확률을 다시 읽어 실내 3곳의 순서를 계산하고 있습니다. 잠시만 기다려 주세요.
+              </p>
+              <div className="skeleton" aria-hidden="true">
+                <span className="sk sk-title" />
+                <span className="sk sk-line" />
+                <span className="sk sk-line short" />
+                <div className="sk-row">
+                  <span className="sk sk-block" />
+                  <span className="sk sk-block" />
+                  <span className="sk sk-block" />
+                </div>
+                <span className="sk sk-line" />
+                <span className="sk sk-line short" />
+              </div>
+            </div>
+          ) : showEmpty ? (
+            <div className="state-card state-empty" role="status">
+              <p className="eyebrow">NO PLACES · 빈 결과</p>
+              <p className="state-title">이 조건에 맞는 실내 장소가 부족해요</p>
+              <p className="state-sub">
+                지역이나 시간을 넓혀 다시 찾아 보세요. 현재 스냅샷에는 12개 지역의 카페·식당·스터디카페가 들어 있어요.
+              </p>
+              <div className="state-actions">
+                <button type="button" className="btn-dark" onClick={() => handleRecover(3)} disabled={busy !== null}>
+                  {busy === 'recover' ? '다시 찾는 중…' : '이 지역 3시간으로 다시 찾기'}
+                </button>
+                <button type="button" className="btn-outline" onClick={() => handleRecover(4)} disabled={busy !== null}>
+                  4시간으로 넓혀 찾기
+                </button>
+                <Link className="link-action" href="/regions">
+                  지역별 페이지 보기 →
+                </Link>
+              </div>
+            </div>
+          ) : showErrorState && fail ? (
+            <div className="state-card state-error" role="alert">
+              <p className="eyebrow">CONNECTION ERROR · 오류</p>
+              <p className="state-title">코스를 불러오지 못했어요</p>
+              <p className="state-sub">{fail.message}</p>
+              <p className="state-sub">
+                외부 API 응답이 지연될 때는 저장된 스냅샷(2026-12-20 회차)으로 다시 시도해 볼 수 있어요.
+              </p>
+              <div className="state-actions">
+                <button type="button" className="btn-dark" onClick={handlePlan} disabled={busy !== null}>
+                  다시 시도
+                </button>
+              </div>
+            </div>
+          ) : course ? (
             <ResultPanel
               course={course}
               busy={busy}
@@ -619,17 +952,16 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
               onPickAlt={handlePickAlt}
               onCopyLink={handleCopyLink}
               onCopyText={handleCopyText}
+              onCopyReport={handleCopyReport}
               onToggleSave={handleToggleSave}
               onLiveMode={() => handleModeSwitch('live')}
               onRainMode={() => handleModeSwitch('rain')}
             />
-          ) : (
-            !error && (
-              <div className="alert">
-                <span>코스를 불러오지 못했어요. 조건을 고르고 ‘코스 짜기’를 눌러 주세요.</span>
-              </div>
-            )
-          )}
+          ) : !fail ? (
+            <div className="alert">
+              <span>코스를 불러오지 못했어요. 조건을 고르고 ‘코스 짜기’를 눌러 주세요.</span>
+            </div>
+          ) : null}
         </main>
       </div>
 
@@ -645,18 +977,26 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
               AI 여러 곳이 함께 추천한 실내 장소로 비 오는 날의 짧은 코스를 짜는 웹앱. GenRank 개발·영상 공모전 2027
               개발 트랙 출품작이며 GenRank.com과 별개로 제작했습니다.
             </p>
+            <p className="footer-links">
+              <Link href="/regions">지역별 코스 12곳</Link>
+              <span className="meta-dot">·</span>
+              <Link href="/#consensus">AI 합의 격차 분석</Link>
+              <span className="meta-dot">·</span>
+              <a href="/sitemap.xml">sitemap.xml</a>
+            </p>
           </div>
           <div>
             <p className="footer-h">데이터 출처</p>
             <p>
               장소·추천 근거:{' '}
-              <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noreferrer">
+              <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener noreferrer">
                 출처: GenRank.com
               </a>{' '}
-              API v2{meta?.editionLabel ? ` (${meta.editionLabel})` : ''} — AI 6곳의 지역 질문 답변 집계
+              API v2{meta?.editionLabel ? ` (${meta.editionLabel})` : ''} — AI 6곳의 지역 질문 답변 집계 · 매주 월요일 새 회차 업데이트
+              {meta?.editionNextWeekStart ? ` (다음 갱신 ${meta.editionNextWeekStart})` : ''}
               <br />
               날씨:{' '}
-              <a href="https://open-meteo.com" target="_blank" rel="noreferrer">
+              <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">
                 Open-Meteo
               </a>{' '}
               — 시간별 강수확률·기온
