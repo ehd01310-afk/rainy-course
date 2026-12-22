@@ -467,7 +467,7 @@ vercel --prod                     # 프로덕션 배포
 
 ## 10. 검증 요약 (v2 · 2026-12-22)
 
-로컬 프로덕션 빌드(`next build && next start -p 3100`) + Playwright/Chromium 헤드리스로 수행했습니다. 원본 리포트: `/workspace/work/rainy-course-tmp/v2_report.json` (로컬 검증 산출물).
+로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스로 수행했습니다. 아래 결과는 모두 커밋 `docs/screenshots/`의 실제 캡처와 같은 빌드에서 확인한 값입니다.
 
 | 항목 | 결과 |
 | --- | --- |
