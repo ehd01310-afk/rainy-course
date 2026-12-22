@@ -1,7 +1,26 @@
-# 우천 코스 (Rainy Course) · v5
-> **비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?** — **AI 6곳 합의 검증** × **시간대별 비 노출 리스크 최소화 시뮬레이션(실외 대기·이동 거리×강수확률)** × **비 피해 다시 짜기(강수 시간대가 바뀌면 순서를 즉시 다시 계산)** · GenRank.com API v2(2026-12-20 회차·12개 지역·83개 질문·1,992개 추천 항목) × Open-Meteo 강수확률
-> **다른 날씨 추천 앱은 ‘갈 곳’을 고르지만, 우천 코스는 같은 3곳도 ‘어디부터 갈지’를 뒤집습니다.** — 같은 3곳을 고정한 채 폭우 시점을 한 시간씩 옮기면(가상 폭우 1시간 옮겨 보기) 울산 3시간 도보 코스가 `모모 스터디카페 → 율리정 → 호피폴라 · 47점`에서 `호피폴라 → 율리정 → 모모 스터디카페 · 36점(−11점)`으로 순서가 뒤집힙니다(SSR 첫 HTML에 4가지 시점 모두 포함, `lib/storm.ts`).
-> **배포** https://rainy-course.vercel.app · **저장소** https://github.com/ehd01310-afk/rainy-course · **우천 실측표** https://rainy-course.vercel.app/insights · GenRank 개발·영상 공모전 2027 개발 트랙 출품작
+# 우천 코스 (Rainy Course) · v5.1
+> **비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?** — **12개 지역** 실내 3곳을 **AI 6곳 합의**(GenRank.com API v2 · 2026-12-20 회차 · 83개 질문 · 1,992개 추천 항목)와 시간대별 강수확률로 고르고 **방문 순서를 다시 계산**하는 비 오는 날 코스 시뮬레이터 · **라이브** https://rainy-course.vercel.app · **저장소** https://github.com/ehd01310-afk/rainy-course · **빗길 AI 실측표** https://rainy-course.vercel.app/insights
+> **가상 폭우 시뮬레이터** — 같은 3곳을 고정한 채 폭우 시점만 한 시간씩 옮기면 순서와 비 노출 점수가 뒤집힙니다(울산 3시간 도보 `47점 → 19시 36점(−11점)`, `모모 스터디카페 → 율리정 → 호피폴라` ↔ `호피폴라 → 율리정 → 모모 스터디카페` · SSR 첫 HTML에 4가지 시점 모두 포함 · `lib/storm.ts`). 다른 날씨 추천 앱은 ‘갈 곳’을 고르지만, 우천 코스는 같은 3곳도 ‘어디부터 갈지’를 뒤집습니다 · GenRank 개발·영상 공모전 2027 개발 트랙 출품작
+## 로컬 실행 방법
+```bash
+npm install
+cp .env.example .env.local   # 선택: GENRANK_API_KEY — 서버 전용(process.env.GENRANK_API_KEY), 없어도 스냅샷으로 전체 동작
+npm run dev                  # 개발 서버 http://localhost:3000 (프로덕션: npm run build && npm start)
+npm run selftest             # 자체 점검(selftest)
+```
+## 사용한 GenRank.com API v2 경로
+| # | 호출 경로 (Base `https://www.genrank.com`) | 호출 위치 · 목적 | 주간 캐시 |
+| --- | --- | --- | --- |
+| 1 | `GET /api/v2/regions?language=ko` | `lib/live.ts` — 라이브 지역 목록에 요청 slug가 있는지 확인 | `lib/genrank.ts` 주간 캐시(주간 회차 `week` 키, 다음 일요일 00:00 KST까지 `revalidate`) |
+| 2 | `GET /api/v2/categories` | `lib/genrank.ts` `ROUTE_RULES` 프록시 허용 경로(`/api/genrank/categories`) — 카테고리 목록 | 동일 주간 캐시 |
+| 3 | `GET /api/v2/categories/{key}/questions?language=ko&region_id={slug}&limit=50` | `lib/live.ts` · `scripts/fetch-snapshot.mjs` — 카페·스터디카페·식당 질문 목록 | 동일 주간 캐시 |
+| 4 | `GET /api/v2/questions/{slug}/results?language=ko&region_id={slug}` | `lib/live.ts` · `scripts/fetch-snapshot.mjs` — 질문별 AI 6곳 결과(4주 셀 집계) | 동일 주간 캐시 |
+
+## 핵심 실측 4줄 — 홈 첫 화면 실측 카드 4장 (`lib/insights.ts` 전수 집계 · 2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 추천 항목 1,992개 / 고유 장소 1,888곳 / 질문 83개 / 12개 지역)
+- **만장일치 17/1,888** — AI 6곳 만장일치 17곳(고유 장소 1,888곳 중 0.9%) · 김해 3곳 vs 울산 0곳
+- **식당 단독 36.2% vs 카페 14.9%** — 식당 512/1,416개 vs 카페 43/288개 · 2.4배 · 식당 질문 59개 중 5개는 4곳+ 합의 0곳
+- **Claude 단독 25.3%** — Claude 220/870곳 · ChatGPT 5.4%(27/496) · 네이버 AI탭 26.0%(176/678)
+- **108조합 2시간 0/36 vs 3·4시간 72/72** — 12개 지역×2·3·4시간×도보·대중교통·자차 전수 · 최저 35점(부산 해운대 4시간 도보)~최고 61점(제주 2시간 대중교통) · 45분 이상 실내 체류가 강수 피크를 덮은 조합 72/108
 
 ## 빗길 AI 실측표 — 홈 첫 화면 실측 카드 4장의 수치·분모·근거·출처 (`lib/insights.ts` 전수 집계 · 하드코딩 0 · 2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 추천 항목 1,992개 / 고유 장소 1,888곳 / 질문 83개 / 12개 지역)
 | # | 발견 | 수치(결론) | 분모·비교 대상 | 근거·계산 위치 | GenRank.com 출처 `<a>` (실측 href) |
@@ -70,7 +89,7 @@
 
 ## GenRank.com API v2 호출 경로 4개 · 3-state UI 파일 · 로컬 실행 4줄
 
-**API v2** (키는 서버 `process.env.GENRANK_API_KEY`에만 — `lib/service.ts` 라이브 우선 → 스냅샷 폴백, `lib/genrank.ts` 주간 캐시): ① `GET https://www.genrank.com/api/v2/regions` ② `GET /api/v2/categories/{key}/questions?region_id={slug}&limit=50` ③ `GET /api/v2/questions/{slug}/results?region_id={slug}` ④ `GET /api/genrank/status`(자체 프록시 상태). 공개 페이지 패턴: `/ko-kr/q/{질문 slug}` · `/ko-kr/e/{장소 slug}` · `/ko-kr/c/{카테고리}` · `/ko-kr/c/{카테고리}/r/{지역}` (2026-12-22 실제 링크 href로 확인).
+**API v2** (키는 서버 `process.env.GENRANK_API_KEY`에만 — `lib/service.ts` 라이브 우선 → 스냅샷 폴백, `lib/genrank.ts` 주간 캐시): ① `GET https://www.genrank.com/api/v2/regions` ② `GET /api/v2/categories` ③ `GET /api/v2/categories/{key}/questions?region_id={slug}&limit=50` ④ `GET /api/v2/questions/{slug}/results?region_id={slug}` — 스냅샷 갱신 스크립트는 `GET /api/v2/models?language=ko&scope=regional`(패널 6곳)을 1회 추가 호출, 자체 프록시 상태는 `GET /api/genrank/status`. 공개 페이지 패턴: `/ko-kr/q/{질문 slug}` · `/ko-kr/e/{장소 slug}` · `/ko-kr/c/{카테고리}` · `/ko-kr/c/{카테고리}/r/{지역}` (2026-12-22 실제 링크 href로 확인).
 
 | 상태 | 파일 경로 | 실제 구현 |
 | --- | --- | --- |
@@ -92,9 +111,9 @@ npm run build && npm start   # 개발: npm run dev · 자체 점검: npm run sel
 | 4차 심사 항목 (점수) | 4차 지적 사항 | v5 반영 | 확인 위치 |
 | --- | --- | --- | --- |
 | **디자인과 만듦새** (4.8/10) | 일반적인 빈말 표현이 섹션명에 쓰임 · 모바일 여백·글꼴·색 완성도 확인 어려움 | 빈말 일반어 **0건** → 섹션명·내비·버튼·메타·README를 서비스 전용 표현 `우천 실측표`·`빗길 AI 실측표`·`강수확률 피크 기준`·`빗길 AI 집계`로 치환 · 최상단 디자인 토큰 표(배경 `#f6f1e7`·잉크 `#141414`·코발트 `#1d4ed8` 단일 강조·Pretendard 가변+IBM Plex Mono·모바일 390px 좌우 20px/상하 16px·10px·44px 터치 타깃·1px 카드 테두리·그라데이션/그림자/유리/왼쪽 색띠 0) | 이 파일 최상단 표 · `app/globals.css` · `docs/screenshots/mobile_390_home_v5*.png` |
-| **데이터의 새 쓰임** (7.2/10) | 홈 요약 수치마다 뒷받침 근거가 보이지 않음 | 홈 히어로 아래 **빗길 AI 실측표 4장**(`#evidence`) — 카드마다 ① 숫자 ② 분모·비교 대상 ③ 근거 한 줄 ④ `lib/insights.ts · 2026-12-20 회차 · 최근 4주` ⑤ GenRank.com 출처 `<a>` ⑥ `/insights#finding-*` 링크. 첫 SSR HTML에 4장 모두 포함 | 이 파일 첫 12줄 표 · `lib/insights.ts` `getHomeInsights().evidence` · `components/CourseExplorer.tsx` `.evidence-board` |
-| **검색 노출** (9.5/10) | 여러 페이지별 설정 확인 안 됨 | `/`·`/insights`·`/category/[slug]`·`/question/[id]`·`/brand/[slug]`·`/region/[slug]` 6개 경로의 `<title>`·`description`·`og:image`·canonical 실측값을 최상단 표(4줄+)에 그대로 기재 — 137페이지 정적 생성·sitemap 131 URL 유지 | 이 파일 23–33줄 표 · 아래 10절 검증 요약 |
-| **안정성** (9.5/10) | 빈 결과·실패 응답 화면 동작 확인 안 됨 | `CourseEmptyState`(문구·원클릭 복구 2버튼) · `CourseErrorState`(다시 시도) · `CourseFallbackBanner`(스냅샷 대체 배너)의 문구·동작·파일 경로·**`/?mock=empty` · `/?mock=error` 재현법**을 최상단 표에 명시. `GET /api/course?mock=empty`→`NO_DATA` · `?mock=error`→503 | 이 파일 35–41줄 표 · `components/CourseStates.tsx` · `app/api/course/route.ts` |
+| **데이터의 새 쓰임** (7.2/10) | 홈 요약 수치마다 뒷받침 근거가 보이지 않음 | 홈 히어로 아래 **빗길 AI 실측표 4장**(`#evidence`) — 카드마다 ① 숫자 ② 분모·비교 대상 ③ 근거 한 줄 ④ `lib/insights.ts · 2026-12-20 회차 · 최근 4주` ⑤ GenRank.com 출처 `<a>` ⑥ `/insights#finding-*` 링크. 첫 SSR HTML에 4장 모두 포함 | 이 파일 25–31줄 표 · `lib/insights.ts` `getHomeInsights().evidence` · `components/CourseExplorer.tsx` `.evidence-board` |
+| **검색 노출** (9.5/10) | 여러 페이지별 설정 확인 안 됨 | `/`·`/insights`·`/category/[slug]`·`/question/[id]`·`/brand/[slug]`·`/region/[slug]` 6개 경로의 `<title>`·`description`·`og:image`·canonical 실측값을 최상단 표(4줄+)에 그대로 기재 — 137페이지 정적 생성·sitemap 131 URL 유지 | 이 파일 42–52줄 표 · 아래 10절 검증 요약 |
+| **안정성** (9.5/10) | 빈 결과·실패 응답 화면 동작 확인 안 됨 | `CourseEmptyState`(문구·원클릭 복구 2버튼) · `CourseErrorState`(다시 시도) · `CourseFallbackBanner`(스냅샷 대체 배너)의 문구·동작·파일 경로·**`/?mock=empty` · `/?mock=error` 재현법**을 최상단 표에 명시. `GET /api/course?mock=empty`→`NO_DATA` · `?mock=error`→503 | 이 파일 54–60줄 표 · `components/CourseStates.tsx` · `app/api/course/route.ts` |
 | **독창성** (3.6/10) · **사용자와 문제** (7.5/10) | 주말 동선을 날씨+AI 추천으로 짜는 다른 작품과 유사 · 재방문 이유가 뚜렷하지 않음 | **순서 역전 시뮬레이터**: 같은 3곳을 고정(`planCourse({ locked })`)하고 가상 폭우 시점을 `지금 예보`·`17시`·`18시`·`19시`로 옮기면 순서와 비 노출 점수가 그 자리에서 뒤집힘(울산 3시간 도보 `47점 → 36점(−11점)`, `모모 스터디카페→율리정→호피폴라` ↔ `호피폴라→율리정→모모 스터디카페`). 홈 히어로에 **다시 열 이유** 버튼(`?replay=1` 저장 코스 리플레이 · `?watch=1` 4주 회차 알림 .ics) 연결 | 아래 v5 절 · `lib/storm.ts` · `app/api/storm/route.ts` · `.storm-sim` · `.hero-reason-row` |
 
 ## 0-B. v4 요약 — 3차 AI 심사(55.8/80) 감점 → v4 반영 요약
