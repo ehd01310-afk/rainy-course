@@ -19,7 +19,7 @@ export function SiteHeader({ active }: { active?: Active }) {
           <nav className="masthead-right" aria-label="주요 메뉴">
             <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
             <Link className={`masthead-link${active === 'insights' ? ' is-active' : ''}`} href="/insights">
-              인사이트
+              우천 실측표
             </Link>
             <Link className={`masthead-link${active === 'regions' ? ' is-active' : ''}`} href="/regions">
               지역별 코스
@@ -33,7 +33,7 @@ export function SiteHeader({ active }: { active?: Active }) {
       <nav className="directory-nav" aria-label="디렉터리">
         <div className="directory-nav-inner">
           <Link className={`dn-chip${active === 'insights' ? ' is-current' : ''}`} href="/insights">
-            데이터 인사이트
+            우천 실측표
           </Link>
           {CATEGORIES.map((c) => (
             <Link
@@ -69,13 +69,13 @@ export function SiteFooter() {
             <LogoMark width={22} height={22} /> 우천 코스
           </p>
           <p>
-            AI 6곳 합의 검증 × 시간대별 비 노출 리스크 최소화 시뮬레이션 × 비 피해 다시 짜기(실시간 재최적화). GenRank 개발·영상
+            AI 6곳 합의 검증 × 시간대별 비 노출 리스크 최소화 시뮬레이션 × 비 피해 다시 짜기(강수 시간대가 바뀌면 순서 즉시 다시 계산). GenRank 개발·영상
             공모전 2027 개발 트랙 출품작이며 GenRank.com과 별개로 제작했습니다.
           </p>
           <p className="footer-links">
             <Link href="/">코스 짜기</Link>
             <span className="meta-dot">·</span>
-            <Link href="/insights">데이터 인사이트</Link>
+            <Link href="/insights">우천 실측표</Link>
             <span className="meta-dot">·</span>
             <Link href="/regions">지역별 코스 12곳</Link>
             <span className="meta-dot">·</span>

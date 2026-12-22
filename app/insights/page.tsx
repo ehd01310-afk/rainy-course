@@ -12,7 +12,7 @@ function ogUrl(editionLabel: string) {
   const title = `1,992개 추천 항목 전수 집계 — 이 서비스가 아니면 알 수 없는 4가지`;
   const sub = `AI 6곳 만장일치·단독 격차 · 식당 vs 카페 합의 쏠림 · AI별 독립 추천 · 비 노출 108개 조합 시뮬레이션`;
   const q = new URLSearchParams({
-    eyebrow: 'DATA INSIGHTS',
+    eyebrow: 'RAIN TABLE',
     title,
     sub,
     foot: `rainy-course.vercel.app/insights · ${editionLabel}`,
@@ -23,14 +23,14 @@ function ogUrl(editionLabel: string) {
 export function generateMetadata(): Metadata {
   const d = getInsights();
   const u = d.unanimousPlaces.length;
-  const title = `전국 ${d.totals.rows.toLocaleString('ko-KR')}개 추천 항목 AI 6곳 합의 전수 인사이트 — 만장일치 ${u}곳 · 단독 ${d.national.soloPct.toFixed(1)}% | 우천 코스`;
+  const title = `전국 ${d.totals.rows.toLocaleString('ko-KR')}개 추천 항목 AI 6곳 합의 전수 실측표 — 만장일치 ${u}곳 · 단독 ${d.national.soloPct.toFixed(1)}% | 우천 코스`;
   const description = `GenRank.com ${d.meta.editionLabel} 스냅샷 ${d.totals.rows.toLocaleString('ko-KR')}개 추천 항목(고유 장소 ${d.totals.uniquePlaces.toLocaleString('ko-KR')}곳)을 전수 집계. AI 6곳 만장일치 ${u}곳(울산 0곳 vs 김해 ${d.regionExtremes.mostUnanimous.unanimousPanel}곳), 단독 추천 ${d.national.soloPct.toFixed(1)}%(${d.national.solo}곳), 식당 vs 카페 합의 격차, AI 서비스별 독립 추천, 비 노출 108개 조합 시뮬레이션 최저 ${d.rainSim.lowest[0].score}점~최고 ${d.rainSim.highest[0].score}점.`;
   const image = ogUrl(d.meta.editionLabel);
   return {
     title,
     description,
     keywords: [
-      'AI 합의 인사이트',
+      'AI 합의 실측표',
       'GenRank 데이터 분석',
       'AI 6곳 합의',
       'AI 만장일치 추천',
@@ -88,7 +88,7 @@ export default function InsightsPage() {
       {
         '@type': 'WebPage',
         '@id': `${BASE_URL}/insights`,
-        name: '전국 1,992개 추천 항목 AI 6곳 합의 전수 인사이트 — 우천 코스',
+        name: '전국 1,992개 추천 항목 AI 6곳 합의 전수 실측표 — 우천 코스',
         description:
           'GenRank.com API v2 스냅샷 1,992개 추천 항목(고유 장소 1,888곳)을 전수 집계해 찾은 4가지 발견: 지역별 합의 격차, 카테고리 쏠림, AI별 독립 추천, 비 노출 108개 조합 시뮬레이션.',
         url: `${BASE_URL}/insights`,
@@ -101,7 +101,7 @@ export default function InsightsPage() {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: '홈', item: BASE_URL },
-          { '@type': 'ListItem', position: 2, name: '데이터 인사이트', item: `${BASE_URL}/insights` },
+          { '@type': 'ListItem', position: 2, name: '우천 실측표', item: `${BASE_URL}/insights` },
         ],
       },
       {
@@ -125,7 +125,7 @@ export default function InsightsPage() {
         <SiteHeader active="insights" />
 
         <section className="hero insights-hero">
-          <p className="eyebrow">DATA INSIGHTS · 전수 집계 {num(d.totals.rows)}개 추천 항목</p>
+          <p className="eyebrow">RAIN TABLE · 전수 집계 {num(d.totals.rows)}개 추천 항목</p>
           <h1 className="hero-title insights-title">
             {num(d.totals.rows)}개를 전부 세어 보니,
             <br />
@@ -592,7 +592,7 @@ export default function InsightsPage() {
             </h2>
             <p className="section-lede">
               ‘비 오면 AI 추천 3곳 중 어디부터 가야 젖지 않는가?’ — 지역과 남은 시간만 고르면 같은 계산을 실시간 예보로 해 줍니다. 비 예보가
-              바뀌면 ‘비 피해 다시 짜기’로 순서를 다시 최적화합니다.
+              바뀌면 ‘비 피해 다시 짜기’로 순서를 다시 계산합니다.
             </p>
             <Link className="btn-primary" href="/">
               <span>내 코스 짜기</span>

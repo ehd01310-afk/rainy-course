@@ -23,7 +23,7 @@ export interface OgSpec {
   accent?: string;
 }
 
-/** 모든 동적 페이지(카테고리·질문·브랜드·인사이트)의 고유 OG 이미지 (1200×630) */
+/** 모든 동적 페이지(카테고리·질문·브랜드·실측표)의 고유 OG 이미지 (1200×630) */
 export async function renderOg(spec: OgSpec): Promise<ImageResponse> {
   const font = await loadKoreanFont();
   const accent = spec.accent ?? '#1D4ED8';

@@ -308,7 +308,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
             <p className="dir-links">
               <Link href={`/category/${catSlug}`}>← {cat?.title ?? p.categoryLabel} 합의 상위 24곳</Link>
               <span className="meta-dot">·</span>
-              <Link href="/insights">전수 인사이트 4가지</Link>
+              <Link href="/insights">전수 실측표 4장</Link>
               <span className="meta-dot">·</span>
               <Link href="/">우천 코스 짜기</Link>
             </p>

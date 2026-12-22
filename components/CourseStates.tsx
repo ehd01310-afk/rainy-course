@@ -85,7 +85,7 @@ export function CourseErrorState({
           다시 시도
         </button>
         <Link className="link-action" href="/insights">
-          데이터 인사이트 보기 →
+          우천 실측표 보기 →
         </Link>
       </div>
     </div>

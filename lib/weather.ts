@@ -165,6 +165,61 @@ const SIM_PROFILES: Record<SimProfile, { pops: number[]; codes: number[]; mm: nu
   },
 };
 
+/**
+ * 가상 폭우 시점 이동 시뮬레이션 — 코스 안의 특정 시각(peakHourStartMin)에 폭우가 쏟아진다고 가정한
+ * 시간별 강수확률 타임라인. 실제 예보가 아니며 화면에 '가상 폭우'로 표시한다.
+ */
+export function getStormForecast(
+  now: Date = new Date(),
+  peakHourStartMin: number,
+  baseTempC: number | null = null,
+): ForecastView {
+  const p = kstParts(now);
+  const baseHour = Math.floor((p.h * 60 + p.mi) / 60) * 60;
+  const peakHour = Math.floor(peakHourStartMin / 60) * 60;
+  const peakIdx = Math.round((peakHour - baseHour) / 60);
+  const base = typeof baseTempC === 'number' ? baseTempC : 9.0;
+  // 피크 전에는 서서히 오르고, 피크가 지나면 빠르게 잦아든다
+  const BEFORE = [95, 78, 50, 26, 10, 0, 0, 0, 0, 0];
+  const AFTER = [95, 66, 36, 14, 0, 0, 0, 0, 0, 0];
+  const CODE_BY_DIST = [65, 63, 61, 51];
+  const MM_BY_DIST = [3.8, 2.4, 1.1, 0.4];
+  const hours: WeatherHourView[] = Array.from({ length: 14 }, (_, i) => {
+    const d = i - peakIdx;
+    const dist = Math.abs(d);
+    const pop = d <= 0 ? BEFORE[Math.min(-d, BEFORE.length - 1)] : AFTER[Math.min(d, AFTER.length - 1)];
+    const code = dist < CODE_BY_DIST.length ? CODE_BY_DIST[dist] : 3;
+    const startMin = baseHour + i * 60;
+    return {
+      startMin,
+      hh: minutesToHH(startMin),
+      pop,
+      tempC: Math.round((base - 0.6 - i * 0.15) * 10) / 10,
+      code,
+      text: weatherKo(code),
+      precipMm: dist < MM_BY_DIST.length ? MM_BY_DIST[dist] : 0,
+    };
+  });
+  const first = hours[0];
+  const peakLabel = minutesToHH(peakHour);
+  return {
+    mode: 'rain',
+    simulated: true,
+    source: 'simulated',
+    label: `가상 폭우 시뮬레이션 (${Number(peakLabel.slice(0, 2))}시 피크 95%)`,
+    fetchedAt: now.toISOString(),
+    current: {
+      tempC: first.tempC,
+      pop: first.pop,
+      code: first.code,
+      text: first.text,
+      precipMm: first.precipMm,
+    },
+    hours,
+    note: `실제 예보가 아니라 ${Number(peakLabel.slice(0, 2))}시에 폭우가 쏟아진다고 가정하고 같은 3곳의 순서를 다시 계산한 가상 시나리오예요.`,
+  };
+}
+
 /** 비 오는 날 시나리오(시뮬레이션) — 화면에 반드시 '시뮬레이션'으로 표시한다 */
 export function getSimForecast(
   now: Date = new Date(),

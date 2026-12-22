@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://rainy-course.vercel.app'),
   title: '우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 젖지 않는가 | AI 6곳 합의 × 비 노출 시뮬레이션',
   description:
-    '비 오면 AI 6곳이 함께 추천한 실내 3곳 중 어디부터 가야 젖지 않는지 — GenRank.com 1,992곳 합의 검증 × 시간대별 강수확률·이동 노출 최소화 시뮬레이션 × 비 피해 다시 짜기(실시간 재최적화). Open-Meteo 강수확률로 2·3·4시간 코스를 3초 만에 짭니다.',
+    '비 오면 AI 6곳이 함께 추천한 실내 3곳 중 어디부터 가야 젖지 않는지 — GenRank.com 1,992곳 합의 검증 × 시간대별 강수확률·이동 노출 최소화 시뮬레이션 × 비 피해 다시 짜기(강수 시간대가 바뀌면 순서를 즉시 다시 계산). 같은 3곳도 폭우 시점을 한 시간씩 옮기면 순서가 뒤집힙니다. Open-Meteo 강수확률로 2·3·4시간 코스를 3초 만에 짭니다.',
   keywords: [
     '우천 코스',
     '비 오는 날 코스',
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F4F1EA',
+  themeColor: '#F6F1E7',
   width: 'device-width',
   initialScale: 1,
 };
@@ -50,6 +50,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap"
         />
       </head>
       <body>{children}</body>

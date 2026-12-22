@@ -2,11 +2,11 @@
    웜화이트 페이퍼 + 딥 잉크 + 레인 블루(#1D4ED8) 한 가지 포인트 */
 
 :root {
-  --paper: #f4f1ea;
-  --paper-2: #ece7db;
-  --card: #fcfaf5;
-  --ink: #12161d;
-  --ink-2: #333a45;
+  --paper: #f6f1e7;
+  --paper-2: #efe8da;
+  --card: #fdfbf6;
+  --ink: #141414;
+  --ink-2: #33363c;
   --muted: #6c6a62;
   --hairline: #d7d1c3;
   --hairline-2: #e6e1d5;
@@ -17,6 +17,7 @@
   --pad: 20px;
   --font: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
     'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 *,
@@ -528,7 +529,8 @@ select:focus-visible {
 .notice {
   margin: 16px 0 0;
   padding: 12px 14px;
-  border-left: 3px solid var(--accent);
+  border: 1px solid var(--accent);
+  border-top-width: 3px;
   background: var(--accent-wash);
   font-size: 13px;
   line-height: 1.6;
@@ -1476,8 +1478,8 @@ select:focus-visible {
 .hero-moment {
   margin: 16px 0 0;
   max-width: 640px;
-  padding-left: 12px;
-  border-left: 2px solid var(--accent);
+  padding-top: 8px;
+  border-top: 2px solid var(--accent);
   font-size: 13.5px;
   line-height: 1.68;
   color: var(--ink-2);
@@ -2806,8 +2808,7 @@ select:focus-visible {
 
 .region-grid li > a.is-current,
 .region-grid li > .region-card.is-current {
-  border-color: var(--ink);
-  box-shadow: inset 3px 0 0 var(--accent);
+  border-color: var(--accent);
 }
 
 .rg-card-link {
@@ -2963,7 +2964,7 @@ select:focus-visible {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   v4 — 압축 히어로 · 레인 오더 · 인사이트 · 디렉터리 · 리플레이 · 4주 알림
+   v4 — 압축 히어로 · 레인 오더 · 실측표 · 디렉터리 · 리플레이 · 4주 알림
    ═══════════════════════════════════════════════════════════════ */
 
 /* ───────────── v4 압축 히어로 ───────────── */
@@ -3197,7 +3198,7 @@ select:focus-visible {
   margin-bottom: 18px;
   padding: 14px 16px;
   border: 1px solid var(--accent);
-  border-left-width: 3px;
+  border-top-width: 3px;
   border-radius: 4px;
   background: var(--card);
 }
@@ -3320,7 +3321,7 @@ select:focus-visible {
 .ew-watch-on {
   margin: 10px 0 0;
   padding: 9px 11px;
-  border-left: 2px solid var(--accent);
+  border-top: 2px solid var(--accent);
   background: var(--accent-wash);
   font-size: 12.5px;
   line-height: 1.6;
@@ -4244,7 +4245,7 @@ select:focus-visible {
     font-size: 12px;
   }
 
-  /* 첫 화면: 레인 오더 3칸 유지 + 가로 스크롤 한 줄 인사이트 스트립 */
+  /* 첫 화면: 레인 오더 3칸 유지 + 가로 스크롤 한 줄 실측 스트립 */
   .hero-meta-row {
     flex-direction: column;
     align-items: flex-start;
@@ -4453,4 +4454,374 @@ select:focus-visible {
   .insight-table {
     min-width: 640px;
   }
+}
+
+/* ───────────── v5 — 순서 역전 시뮬레이터 · 빗길 AI 실측표 · 다시 열 이유 ───────────── */
+
+.hero-diff-line {
+  margin: 8px 0 0;
+  max-width: 720px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.hero-diff-line strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.storm-sim {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--hairline);
+}
+
+.storm-head {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.storm-head strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.storm-busy {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.storm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.storm-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.storm-chip:hover {
+  border-color: var(--ink);
+}
+
+.storm-chip .sc-label {
+  font-weight: 800;
+}
+
+.storm-chip .sc-score {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.storm-chip.is-flip .sc-score {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.storm-chip.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.storm-chip.is-active .sc-score {
+  color: #d6d8dd;
+}
+
+.storm-chip.is-active.is-flip .sc-score {
+  color: #fff;
+}
+
+.storm-verdict {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.storm-note {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.hero-reason-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.hrr-label {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.hrr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hrr-chip code {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.hrr-chip:hover {
+  border-color: var(--ink);
+}
+
+.hrr-chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.evidence-board {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 8px var(--pad) 6px;
+}
+
+.evidence-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.evidence-head .section-title {
+  font-size: clamp(19px, 2.4vw, 26px);
+  letter-spacing: -0.035em;
+}
+
+.evidence-lede {
+  margin: 0;
+  max-width: 840px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.evidence-lede code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.evidence-grid {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ev-card {
+  min-width: 0;
+  padding: 12px 14px 11px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--card);
+}
+
+.ev-kicker {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.ev-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.ev-figure {
+  margin: 6px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-denom {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-basis {
+  margin: 5px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.ev-tag {
+  display: inline-block;
+  margin-right: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.ev-method {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.ev-links {
+  margin: 7px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ev-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ev-links a:last-child {
+  color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .evidence-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .storm-chip {
+    flex: 1 1 calc(50% - 3px);
+    min-height: 44px;
+  }
+
+  .hrr-chip,
+  .masthead-link,
+  .dn-chip,
+  .btn-primary,
+  .btn-dark,
+  .btn-outline,
+  .select-wrap select {
+    min-height: 44px;
+  }
+
+  .masthead-link {
+    padding: 0 2px;
+  }
+
+  .hero-diff-line {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ev-figure {
+    font-size: 17px;
+  }
+
+  .ev-card {
+    padding: 10px 11px 10px;
+  }
+
+  .storm-head {
+    font-size: 11.5px;
+  }
+
+  .storm-chip {
+    font-size: 11.5px;
+    padding: 5px 8px;
+  }
+
+  .evidence-head .section-title {
+    font-size: 18px;
+  }
+}
+
+.ro-en {
+  white-space: nowrap;
+}
+
+.ro-head .eyebrow {
+  flex-wrap: wrap;
 }

@@ -1,5 +1,5 @@
 /**
- * 「우천 코스」 전수 인사이트 — GenRank.com 스냅샷 1,992개 추천 항목을 매번 직접 집계
+ * 「우천 코스」 전수 실측표 — GenRank.com 스냅샷 1,992개 추천 항목을 매번 직접 집계
  * ------------------------------------------------------------------------------
  * - 하드코딩된 발견 수치는 0개. getSnapshot() 의 12개 지역 · 83개 질문 · 1,992개 항목을
  *   전수 순회해 아래 4가지 발견과 카테고리/질문/브랜드 디렉터리 데이터를 계산한다.
@@ -252,6 +252,24 @@ export interface InsightsData {
   };
 }
 
+/** 홈 첫 화면 「빗길 AI 실측표」 카드 1장 — 숫자·분모·근거·회차·GenRank 링크를 모두 담는다 */
+export interface HomeEvidenceCard {
+  key: 'unanimity' | 'category' | 'models' | 'rain';
+  step: string;
+  kicker: string;
+  /** 결론 숫자 (예: '만장일치 17곳') */
+  figure: string;
+  /** 분모·비교 대상 (예: '고유 장소 1,888곳 중 0.9%') */
+  denominator: string;
+  /** 근거 한 줄 (예: '김해 3곳 vs 울산 0곳 — 12개 지역 83개 질문 전수') */
+  basis: string;
+  /** 계산 위치·회차 (예: 'lib/insights.ts · 2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20') */
+  method: string;
+  genrankLabel: string;
+  genrankUrl: string;
+  detailUrl: string;
+}
+
 /** 홈 상단(클라이언트 컴포넌트)으로 넘기는 압축 하이라이트 — 직렬화 크기 최소 */
 export interface HomeInsights {
   totalRows: number;
@@ -276,6 +294,11 @@ export interface HomeInsights {
   rainLowest: { shortName: string; hours: number; transportLabel: string; score: number; gradeLabel: string };
   rainHighest: { shortName: string; hours: number; transportLabel: string; score: number; gradeLabel: string };
   rainPeakCoveredByHours: { hours: number; peakCovered: number; total: number }[];
+  editionLabel: string;
+  editionWeekStart: string | null;
+  dataWindow: { from: string | null; to: string | null; weeks: number };
+  /** 홈 첫 화면 실측 카드 4장 — 숫자·분모·근거·출처 링크 포함 (서버 계산) */
+  evidence: HomeEvidenceCard[];
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -698,12 +721,78 @@ export function getInsights(): InsightsData {
 /** 홈 첫 화면·헤드라인용 압축 하이라이트 */
 export function getHomeInsights(): HomeInsights {
   const d = getInsights();
+  const snap = getSnapshot();
   const cafe = d.kindStats.find((k) => k.kind === 'cafe')!;
   const dining = d.kindStats.find((k) => k.kind === 'dining')!;
   const study = d.kindStats.find((k) => k.kind === 'study')!;
   const widest = [...d.modelStats].sort((a, b) => b.exclusivePct - a.exclusivePct || b.exclusive - a.exclusive)[0];
   const narrowest = [...d.modelStats].sort((a, b) => a.exclusivePct - b.exclusivePct)[0];
   const topPair = d.modelPairs[0];
+  const lowPair = d.modelPairs[d.modelPairs.length - 1];
+  const nf = (n: number) => n.toLocaleString('ko-KR');
+  const edition = d.meta.editionLabel;
+  const dataWindow = d.meta.dataWindow;
+  const windowLine = `최근 ${dataWindow.weeks}주 ${dataWindow.from ?? '—'}~${dataWindow.to ?? '—'}`;
+  const methodLine = `lib/insights.ts · ${edition} · ${windowLine}`;
+  const unanimityPct = d.totals.uniquePlaces ? round1((d.unanimousPlaces.length / d.totals.uniquePlaces) * 100) : 0;
+  const h2 = d.rainSim.byHours.find((h) => h.hours === 2)!;
+  const h3 = d.rainSim.byHours.find((h) => h.hours === 3)!;
+  const h4 = d.rainSim.byHours.find((h) => h.hours === 4)!;
+  const soloRatio = cafe.soloPct ? round1(dining.soloPct / cafe.soloPct) : 0;
+  const mostUnanimousRegion = snap.regions.find((r) => r.slug === d.regionExtremes.mostUnanimous.slug);
+  const unanimityQuestionUrl = mostUnanimousRegion?.questions['places-cafes']?.url ?? GENRANK_WEB;
+  const lowestRegion = snap.regions.find((r) => r.slug === d.rainSim.lowest[0].regionSlug);
+  const lowestQuestionUrl = lowestRegion?.questions['places-cafes']?.url ?? GENRANK_WEB;
+  const evidence: HomeEvidenceCard[] = [
+    {
+      key: 'unanimity',
+      step: '발견 1',
+      kicker: '지역별 AI 6곳 합의 격차',
+      figure: `만장일치 ${d.unanimousPlaces.length}곳`,
+      denominator: `고유 장소 ${nf(d.totals.uniquePlaces)}곳 중 ${unanimityPct}% · 추천 항목 ${nf(d.totals.rows)}개`,
+      basis: `${d.regionExtremes.mostUnanimous.shortName} ${d.regionExtremes.mostUnanimous.unanimousPanel}곳 vs ${d.regionExtremes.zeroUnanimous.map((r) => r.shortName).join('·') || '—'} 0곳 — ${d.totals.regions}개 지역 ${d.totals.questions}개 질문 전수`,
+      method: methodLine,
+      genrankLabel: `GenRank ${d.regionExtremes.mostUnanimous.shortName} 카페 질문`,
+      genrankUrl: unanimityQuestionUrl,
+      detailUrl: '/insights#finding-region',
+    },
+    {
+      key: 'category',
+      step: '발견 2',
+      kicker: '식당 vs 카페 합의 쏠림',
+      figure: `식당 단독 ${dining.soloPct}% vs 카페 ${cafe.soloPct}%`,
+      denominator: `식당 ${dining.solo}/${nf(dining.rows)}개 · 카페 ${cafe.solo}/${nf(cafe.rows)}개 · ${soloRatio}배`,
+      basis: `식당 질문 ${dining.questions}개 중 ${dining.zeroStrongQuestions}개는 4곳+ 합의 0곳 · 평균 합의 식당 ${dining.avgModels}/6 vs 카페 ${cafe.avgModels}/6`,
+      method: methodLine,
+      genrankLabel: 'GenRank 식당 카테고리',
+      genrankUrl: genrankCategoryUrl('places-dining'),
+      detailUrl: '/insights#finding-category',
+    },
+    {
+      key: 'models',
+      step: '발견 3',
+      kicker: 'AI 서비스별 독립 추천',
+      figure: `Claude 단독 ${d.modelStats.find((m) => m.koName === 'Claude')?.exclusivePct ?? 0}%`,
+      denominator: `Claude ${d.modelStats.find((m) => m.koName === 'Claude')?.exclusive ?? 0}/${nf(d.modelStats.find((m) => m.koName === 'Claude')?.uniquePlaces ?? 0)}곳 · ChatGPT ${(d.modelStats.find((m) => m.koName === 'ChatGPT')?.exclusivePct ?? 0).toFixed(1)}% · ${widest.koName} ${widest.exclusivePct.toFixed(1)}%`,
+      basis: `패널 AI ${d.meta.totalModels}곳 추천 집합 교차 비교(21쌍) · 최고 겹침 ${topPair.aKo}×${topPair.bKo} ${topPair.jaccardPct}% · 최저 겹침 ${lowPair.aKo}×${lowPair.bKo} ${lowPair.jaccardPct}% · 가장 좁게 추천한 AI는 ${narrowest.koName}(${narrowest.exclusive}/${nf(narrowest.uniquePlaces)}곳)`,
+      method: methodLine,
+      genrankLabel: 'GenRank.com 패널 6곳',
+      genrankUrl: GENRANK_WEB,
+      detailUrl: '/insights#finding-models',
+    },
+    {
+      key: 'rain',
+      step: '발견 4',
+      kicker: '시간대별 비 노출 시뮬레이션',
+      figure: `2시간 피크 대피 ${h2.peakCovered}/${h2.total} vs 3·4시간 ${h3.peakCovered + h4.peakCovered}/${h3.total + h4.total}`,
+      denominator: `${d.meta.regionCount}개 지역×2·3·4시간×도보·대중교통·자차 = ${d.rainSim.total}개 조합 전수 · 최저 ${d.rainSim.lowest[0].score}점(${d.rainSim.lowest[0].shortName} ${d.rainSim.lowest[0].hours}시간 ${d.rainSim.lowest[0].transportLabel})~최고 ${d.rainSim.highest[0].score}점(${d.rainSim.highest[0].shortName} ${d.rainSim.highest[0].hours}시간 ${d.rainSim.highest[0].transportLabel})`,
+      basis: `45분 이상 실내 체류가 강수 피크를 덮은 조합 ${d.rainSim.peakCoveredTotal}/${d.rainSim.total} · lib/risk.ts 비 노출 점수(0~100, 낮을수록 안전)`,
+      method: methodLine,
+      genrankLabel: 'GenRank.com 장소 원자료',
+      genrankUrl: lowestQuestionUrl,
+      detailUrl: '/insights#finding-rain',
+    },
+  ];
   return {
     totalRows: d.totals.rows,
     uniquePlaces: d.totals.uniquePlaces,
@@ -739,6 +828,10 @@ export function getHomeInsights(): HomeInsights {
       gradeLabel: d.rainSim.highest[0].gradeLabel,
     },
     rainPeakCoveredByHours: d.rainSim.byHours.map((h) => ({ hours: h.hours, peakCovered: h.peakCovered, total: h.total })),
+    editionLabel: edition,
+    editionWeekStart: d.meta.editionWeekStart,
+    dataWindow,
+    evidence,
   };
 }
 

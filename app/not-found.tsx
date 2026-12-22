@@ -16,7 +16,7 @@ export default function NotFound() {
           <div className="masthead-right">
             <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
             <Link className="masthead-link" href="/insights">
-              인사이트
+              우천 실측표
             </Link>
           </div>
         </div>
@@ -27,7 +27,7 @@ export default function NotFound() {
           <p className="eyebrow">404 · NOT FOUND · 빈 결과</p>
           <p className="state-title">이 주소에는 코스가 없어요</p>
           <p className="state-sub">
-            주소가 바뀌었거나 아직 만들지 않은 지역·질문·장소예요. 아래에서 지역·카테고리·데이터 인사이트로 바로 이동할 수 있어요.
+            주소가 바뀌었거나 아직 만들지 않은 지역·질문·장소예요. 아래에서 지역·카테고리·우천 실측표로 바로 이동할 수 있어요.
           </p>
           <div className="state-actions">
             <Link className="btn-dark" href="/">
@@ -37,7 +37,7 @@ export default function NotFound() {
               지역별 코스 12곳
             </Link>
             <Link className="btn-outline" href="/insights">
-              데이터 인사이트
+              우천 실측표
             </Link>
           </div>
           <ul className="dir-cat-grid notfound-cats">

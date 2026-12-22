@@ -22,7 +22,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
           <div className="masthead-right">
             <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
             <Link className="masthead-link" href="/insights">
-              인사이트
+              우천 실측표
             </Link>
           </div>
         </div>
@@ -44,7 +44,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
               홈으로
             </Link>
             <Link className="link-action" href="/insights">
-              데이터 인사이트 보기 →
+              우천 실측표 보기 →
             </Link>
           </div>
         </div>

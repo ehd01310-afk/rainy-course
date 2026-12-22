@@ -5,6 +5,7 @@
 import { getSnapshot } from '../lib/snapshot';
 import { planCourse } from '../lib/course';
 import { getSimForecast } from '../lib/weather';
+import { buildStormSim } from '../lib/storm';
 import type { Transport } from '../lib/types';
 
 const snapshot = getSnapshot();
@@ -68,7 +69,17 @@ assert(avoided.course.stops[0].place.id !== a.course.stops[0].place.id, 'avoid: 
 const replan = planCourse(getSimForecast(now, 8, 'squall'), { ...baseOpts, seed: 1, replan: true });
 assert(replan.course.routeLine !== a.course.routeLine, 'replan: 결과가 그대로');
 
-console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 11 + 4}개`);
+// 순서 역전 시뮬레이터 — 같은 3곳 고정, 폭우 시점을 한 시간씩 옮겨 순서·비 노출 점수 재계산
+const sim = buildStormSim(a);
+assert(sim.variants.length >= 2, 'storm: 변형이 2개 미만');
+assert(sim.variants[0].key === 'now' && sim.variants[0].score === a.risk.score, 'storm: 지금 예보 점수 불일치');
+assert(sim.variants.every((v) => v.samePlaces && v.order.length === 3), 'storm: 같은 3곳이 유지되지 않음');
+assert(sim.variants.every((v) => v.score >= 0 && v.score <= 100), 'storm: 비 노출 점수 범위');
+console.log(
+  `순서 역전 시뮬레이터: 폭우 시점 ${sim.variants.length - 1}개 · 같은 3곳 유지 · 순서 뒤집힘 ${sim.hasReversal ? '예' : '아니오'} — ${sim.summary}`,
+);
+
+console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 11 + 8}개`);
 if (failures.length) {
   console.error('실패:');
   for (const f of failures.slice(0, 20)) console.error(' -', f);

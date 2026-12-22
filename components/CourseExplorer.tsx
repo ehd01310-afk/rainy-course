@@ -13,6 +13,7 @@ import type {
   WeatherMode,
 } from '@/lib/types';
 import type { HomeInsights } from '@/lib/insights';
+import type { StormSim } from '@/lib/storm';
 import { buildEvacReportText } from '@/lib/report';
 import CourseForm, { type Draft } from './CourseForm';
 import ResultPanel, { type CopiedKind } from './ResultPanel';
@@ -23,7 +24,7 @@ import {
   CourseFallbackBanner,
   CourseLoadingState,
 } from './CourseStates';
-import { ArrowRight, CloudRain, LogoMark } from './icons';
+import { ArrowRight, ArrowUpRight, CloudRain, LogoMark } from './icons';
 
 const STORAGE_KEY = 'rainy-course.saved.v1';
 const RECENT_KEY = 'rainy-course.recent.v1';
@@ -35,8 +36,10 @@ interface Props {
   initialLive: LiveSummary | null;
   /** 전국 12개 지역 실측 합의 격차 — app/page.tsx(SSR)에서 계산해 넘긴다 */
   national: NationalConsensus;
-  /** 전수 인사이트 압축 하이라이트 — app/page.tsx(SSR)에서 계산해 넘긴다 */
+  /** 빗길 AI 실측표 4장(숫자·분모·근거·출처 링크) — app/page.tsx(SSR)에서 계산해 넘긴다 */
   insights: HomeInsights;
+  /** 순서 역전 시뮬레이터 — 같은 3곳 × 폭우 시점(지금·정시 3개) 순서/점수 (SSR) */
+  storm: StormSim | null;
   /** URL 공유 파라미터 ?replay=1 (저장 코스 리플레이) · ?watch=1 (4주 회차 변경 알림) */
   initialFlags: { replay: boolean; watch: boolean };
 }
@@ -198,7 +201,17 @@ function deltaWord(delta: number): string {
   return delta > 0 ? `${delta}점 높음` : `${-delta}점 낮음`;
 }
 
-export default function CourseExplorer({ regions, initial, initialLive, national, insights, initialFlags }: Props) {
+function stormKeyOf(p: CoursePayload): string {
+  return [
+    p.params.region,
+    p.params.hours,
+    p.params.transport,
+    p.params.seed,
+    p.course.stops.map((s) => s.place.id).join(','),
+  ].join('|');
+}
+
+export default function CourseExplorer({ regions, initial, initialLive, national, insights, storm, initialFlags }: Props) {
   const [draft, setDraft] = useState<Draft>(() => ({
     region: initial?.params.region ?? 'ulsan',
     hours: initial?.params.hours ?? 3,
@@ -216,7 +229,10 @@ export default function CourseExplorer({ regions, initial, initialLive, national
   const [recent, setRecent] = useState<RecentCourse[]>([]);
   const [live, setLive] = useState<LiveSummary | null>(initialLive);
   const [replayMode, setReplayMode] = useState(initialFlags.replay);
-  const watchMode = initialFlags.watch;
+  const [watchMode, setWatchMode] = useState(initialFlags.watch);
+  const [stormSim, setStormSim] = useState<StormSim | null>(storm);
+  const [stormPick, setStormPick] = useState<string>('now');
+  const [stormBusy, setStormBusy] = useState(false);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -316,6 +332,43 @@ export default function CourseExplorer({ regions, initial, initialLive, national
     };
   }, [draft.region, live]);
 
+  // 순서 역전 시뮬레이터 — 코스가 바뀌면 같은 3곳을 고정한 채 폭우 시점별 순서를 서버에서 다시 계산
+  useEffect(() => {
+    if (!course) return;
+    const key = stormKeyOf(course);
+    if (stormSim?.courseKey === key) return;
+    let cancelled = false;
+    setStormBusy(true);
+    const usp = new URLSearchParams({
+      region: course.params.region,
+      hours: String(course.params.hours),
+      transport: course.params.transport,
+      mode: course.params.mode,
+      seed: String(course.params.seed),
+    });
+    if (course.params.replan) usp.set('replan', '1');
+    usp.set('start', String(course.course.stops[0]?.startMin ?? 0));
+    usp.set('lock', course.course.stops.map((s) => s.place.id).join(','));
+    fetch(`/api/storm?${usp.toString()}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (d?.ok && d.sim) {
+          setStormSim(d.sim as StormSim);
+          setStormPick('now');
+        }
+      })
+      .catch(() => {
+        /* 시뮬레이션 실패 시 기존 값 유지 */
+      })
+      .finally(() => {
+        if (!cancelled) setStormBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course, stormSim]);
+
   const persistSaved = useCallback((next: SavedCourse[]) => {
     setSaved(next);
     try {
@@ -327,8 +380,16 @@ export default function CourseExplorer({ regions, initial, initialLive, national
 
   const fetchCourse = useCallback(async (q: CourseRequest): Promise<CoursePayload> => {
     let res: Response;
+    const usp = buildParams(q);
+    // 주소에 ?mock=empty | error 가 있을 때만 상태 화면 확인용 훅을 전달한다 (평소에는 붙지 않음)
     try {
-      res = await fetch(`/api/course?${buildParams(q).toString()}`, { cache: 'no-store' });
+      const mock = new URLSearchParams(window.location.search).get('mock');
+      if (mock === 'empty' || mock === 'error') usp.set('mock', mock);
+    } catch {
+      /* 무시 */
+    }
+    try {
+      res = await fetch(`/api/course?${usp.toString()}`, { cache: 'no-store' });
     } catch {
       throw new CourseFetchError('NETWORK', '네트워크에 연결하지 못했어요.');
     }
@@ -399,6 +460,22 @@ export default function CourseExplorer({ regions, initial, initialLive, national
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(null), 2200);
   }, []);
+
+  // 재방문 이유 바로가기 — 홈에서도 ?replay=1(저장 코스 리플레이) · ?watch=1(4주 회차 변경 알림)을 바로 켠다
+  const toggleReplay = useCallback(() => {
+    const next = !replayMode;
+    setReplayMode(next);
+    if (course) syncUrl(course, { replay: next });
+    if (next && typeof document !== 'undefined') {
+      document.getElementById('course-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [course, replayMode, syncUrl]);
+
+  const toggleWatch = useCallback(() => {
+    const next = !watchMode;
+    setWatchMode(next);
+    if (course) syncUrl(course, { watch: next });
+  }, [course, syncUrl, watchMode]);
 
   const handlePlan = useCallback(async () => {
     setBusy('plan');
@@ -805,7 +882,22 @@ export default function CourseExplorer({ regions, initial, initialLive, national
     return course.course.stops.filter((s) => !savedNames.has(s.place.name)).length;
   }, [course, replaySaved]);
   const heroCourse = course ?? initial;
-  const diningStat = insights.kindStats.find((k) => k.kind === 'dining');
+  const stormMatches = !!stormSim && !!heroCourse && stormSim.courseKey === stormKeyOf(heroCourse);
+  const activeStorm = stormMatches && stormSim ? stormSim.variants.find((v) => v.key === stormPick) ?? stormSim.variants[0] : null;
+  const stormView = activeStorm && activeStorm.kind === 'storm' ? activeStorm : null;
+  const roStops = stormView
+    ? stormView.order.map((s) => ({ key: `${s.placeId}-${s.index}`, time: s.startLabel, end: s.endLabel, kind: s.kindLabel, name: s.name }))
+    : (heroCourse?.course.stops ?? []).map((s) => ({
+        key: `${s.place.id}-${s.index}`,
+        time: s.startLabel,
+        end: s.endLabel,
+        kind: s.kindLabel,
+        name: s.place.name,
+      }));
+  const roScore = activeStorm ? activeStorm.score : heroCourse?.risk.score ?? 0;
+  const roGradeLabel = activeStorm ? activeStorm.gradeLabel : heroCourse?.risk.gradeLabel ?? '';
+  const roGrade = activeStorm ? activeStorm.grade : heroCourse?.risk.grade ?? 'caution';
+  const roDelta = activeStorm ? activeStorm.deltaFromNow : 0;
 
   const showEmpty = fail?.code === 'NO_DATA' && !course;
   const showLoading = !!busy && slow;
@@ -824,7 +916,7 @@ export default function CourseExplorer({ regions, initial, initialLive, national
           <div className="masthead-right">
             <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
             <Link className="masthead-link" href="/insights">
-              인사이트
+              우천 실측표
             </Link>
             <Link className="masthead-link" href="/regions">
               지역별
@@ -846,7 +938,10 @@ export default function CourseExplorer({ regions, initial, initialLive, national
         </h1>
         <p className="hero-lede hero-lede-compact">
           지역·시간만 고르면 <strong>강수확률 피크를 실내가 덮도록</strong> 순서를 짭니다. 예보가 바뀌면{' '}
-          <strong>비 피해 다시 짜기</strong>로 즉시 재최적화 — 같은 3곳, 젖는 순서가 달라집니다.
+          <strong>비 피해 다시 짜기</strong>로 즉시 다시 계산 — 같은 3곳, 젖는 순서가 달라집니다.
+        </p>
+        <p className="hero-diff-line">
+          다른 날씨 추천 앱은 <strong>‘갈 곳’</strong>을 고르지만, 우천 코스는 <strong>같은 3곳도 ‘어디부터 갈지’</strong>를 뒤집습니다.
         </p>
 
         {heroCourse && (
@@ -854,39 +949,104 @@ export default function CourseExplorer({ regions, initial, initialLive, national
             <div className="ro-head">
               <div>
                 <p className="eyebrow" id="rain-order-title">
-                  RAIN ORDER <span className="meta-dot">·</span> 오늘의 기본 코스는 이 순서
+                  <span className="ro-en">RAIN ORDER</span> <span className="meta-dot">·</span>{' '}
+                  {stormView ? `${stormView.label} — 같은 3곳의 순서` : '오늘의 기본 코스는 이 순서'}
                 </p>
                 <p className="ro-meta">
                   {heroCourse.params.regionName} <span className="meta-dot">·</span> {heroCourse.params.hours}시간{' '}
                   <span className="meta-dot">·</span> {heroCourse.course.transportLabel}{' '}
-                  <span className="meta-dot">·</span> {heroCourse.weather.simulated ? '비 오는 날 시나리오' : '실제 예보'}
+                  <span className="meta-dot">·</span>{' '}
+                  {stormView
+                    ? `가상 폭우 (${stormView.peakLabel} 피크 95%)`
+                    : heroCourse.weather.simulated
+                      ? '비 오는 날 시나리오'
+                      : '실제 예보'}
                 </p>
               </div>
-              <p className={`ro-score risk-tag risk-tag-${heroCourse.risk.grade}`}>
-                비 노출 <strong>{heroCourse.risk.score}</strong>/100 · {heroCourse.risk.gradeLabel}
+              <p className={`ro-score risk-tag risk-tag-${roGrade}`}>
+                비 노출 <strong>{roScore}</strong>/100 · {roGradeLabel}
               </p>
             </div>
             <ol className="ro-stops">
-              {heroCourse.course.stops.map((s, i) => (
-                <li key={`ro-${s.place.id}-${i}`}>
-                  <span className="ro-time">{s.startLabel}</span>
+              {roStops.map((s, i) => (
+                <li key={`ro-${s.key}`}>
+                  <span className="ro-time">{s.time}</span>
                   <span className="ro-step">{i + 1}</span>
                   <span className="ro-body">
-                    <span className="ro-kind">{s.kindLabel}</span>
-                    <span className="ro-name">{s.place.name}</span>
+                    <span className="ro-kind">{s.kind}</span>
+                    <span className="ro-name">{s.name}</span>
                   </span>
-                  {i < heroCourse.course.stops.length - 1 && heroCourse.course.legs[i] && (
+                  {!stormView && i < roStops.length - 1 && heroCourse.course.legs[i] && (
                     <span className="ro-leg">
                       이동 {heroCourse.course.legs[i].minutes}분 · 강수 {heroCourse.course.legs[i].pop}%
+                    </span>
+                  )}
+                  {stormView && i < roStops.length - 1 && (
+                    <span className="ro-leg">
+                      {s.time}–{s.end} 실내
                     </span>
                   )}
                 </li>
               ))}
             </ol>
+
+            {stormMatches && stormSim && (
+              <div className="storm-sim" aria-label="가상 폭우 순서 역전 시뮬레이터">
+                <p className="storm-head">
+                  <strong>가상 폭우 1시간 옮겨 보기</strong> — 같은 3곳, 순서가 뒤집히는지
+                  {stormBusy && <span className="storm-busy"> 다시 계산 중…</span>}
+                </p>
+                <div className="storm-chips" role="tablist" aria-label="폭우 시점 선택">
+                  {stormSim.variants.map((v) => {
+                    const active = activeStorm?.key === v.key;
+                    return (
+                      <button
+                        key={v.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        className={`storm-chip${active ? ' is-active' : ''}${
+                          v.kind === 'storm' && v.samePlaces && !v.sameOrderAsNow ? ' is-flip' : ''
+                        }`}
+                        onClick={() => setStormPick(v.key)}
+                      >
+                        <span className="sc-label">{v.label}</span>
+                        <span className="sc-score">
+                          {v.score}점
+                          {v.kind === 'storm' && v.deltaFromNow !== 0
+                            ? ` (${v.deltaFromNow > 0 ? '+' : ''}${v.deltaFromNow})`
+                            : ''}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {stormView && (
+                  <p className="storm-verdict" role="status" aria-live="polite">
+                    {stormView.sameOrderAsNow
+                      ? `${stormView.label}에도 순서는 그대로 — 비 노출 ${stormView.score}점 (지금 ${stormSim.variants[0].score}점)`
+                      : `순서가 뒤집혔어요: ${stormView.routeLine} — 비 노출 ${stormSim.variants[0].score}점 → ${stormView.score}점 (${roDelta > 0 ? '+' : ''}${roDelta}점)`}
+                  </p>
+                )}
+                <p className="storm-note">{stormSim.windNote}</p>
+              </div>
+            )}
+
             <p className="ro-foot">
-              가장 비가 많이 오는 시간대({heroCourse.weather.window.peakStartLabel ?? '피크'} {heroCourse.weather.window.peakPop}%)를 45분 이상
-              실내가 덮도록 {heroCourse.course.startLabel}–{heroCourse.course.endLabel}로 짰어요.{' '}
-              <a href="#course-result">이 순서로 열기 ↓</a>
+              {stormView ? (
+                <>
+                  장소는 바꾸지 않고 <strong>{stormView.peakLabel}에 폭우가 쏟아진다</strong>고 가정해 같은 3곳의 순서만 다시 계산했어요.{' '}
+                  <button type="button" className="link-action" onClick={() => setStormPick('now')}>
+                    지금 예보로 되돌리기
+                  </button>
+                </>
+              ) : (
+                <>
+                  가장 비가 많이 오는 시간대({heroCourse.weather.window.peakStartLabel ?? '피크'} {heroCourse.weather.window.peakPop}%)를 45분 이상
+                  실내가 덮도록 {heroCourse.course.startLabel}–{heroCourse.course.endLabel}로 짰어요.{' '}
+                  <a href="#course-result">이 순서로 열기 ↓</a>
+                </>
+              )}
             </p>
           </section>
         )}
@@ -915,34 +1075,63 @@ export default function CourseExplorer({ regions, initial, initialLive, national
               <span className="hw-src">실시간 날씨를 불러오는 중…</span>
             )}
           </div>
-          <div className="hero-insight-strip" aria-label="전수 인사이트 하이라이트">
-            <span className="his-item">
-              <strong>{`만장일치 ${insights.unanimousPlaces}곳`}</strong>
-              {insights.unanimousZeroRegions.length ? ` (${insights.unanimousZeroRegions[0]} 0곳)` : ''}
-            </span>
-            <span className="his-item">
-              <strong>{`단독 ${insights.soloPct.toFixed(1)}%`}</strong>
-            </span>
-            {diningStat && (
-              <span className="his-item">
-                <strong>{`식당 합의 ${diningStat.avgModels}/6`}</strong>
-              </span>
-            )}
-            <span className="his-item">
-              <strong>{`비 최저 ${insights.rainLowest.score}점`}</strong>
-            </span>
-            <Link className="his-link" href="/insights">
-              인사이트 4가지 <ArrowRight width={13} height={13} />
-            </Link>
-          </div>
+          <Link className="his-link" href="#evidence">
+            빗길 AI 실측표 4장 — 숫자·분모·출처 <ArrowRight width={13} height={13} />
+          </Link>
         </div>
         <p className="hero-region-link">
           <Link href="/regions">
             지역별 비 오는 날 코스 12개 지역 보기 <ArrowRight width={14} height={14} />
           </Link>
           <span className="meta-dot">·</span>
-          <Link href="/insights">데이터 인사이트</Link>
+          <Link href="/insights">우천 실측표</Link>
         </p>
+        <p className="hero-reason-row" aria-label="다시 찾아오는 이유">
+          <span className="hrr-label">다시 열 이유</span>
+          <button type="button" className={`hrr-chip${replayMode ? ' is-on' : ''}`} aria-pressed={replayMode} onClick={toggleReplay}>
+            저장 코스 리플레이 <code>?replay=1</code>
+          </button>
+          <button type="button" className={`hrr-chip${watchMode ? ' is-on' : ''}`} aria-pressed={watchMode} onClick={toggleWatch}>
+            4주 회차 변경 알림 <code>?watch=1</code> · .ics
+          </button>
+        </p>
+      </section>
+
+      <section className="evidence-board" id="evidence" aria-labelledby="evidence-title">
+        <div className="evidence-head">
+          <p className="eyebrow">
+            RAIN TABLE <span className="meta-dot">·</span> 빗길 AI 실측표 <span className="meta-dot">·</span> {insights.editionLabel}
+          </p>
+          <h2 id="evidence-title" className="section-title">
+            {insights.totalRows.toLocaleString('ko-KR')}개 추천 항목을 전부 세어 나온 4가지
+          </h2>
+          <p className="evidence-lede">
+            숫자마다 <strong>분모·비교 대상·측정 회차·GenRank.com 출처 링크</strong>를 한 줄씩 붙였습니다. 모든 값은 <code>lib/insights.ts</code>가
+            스냅샷 {insights.totalRows.toLocaleString('ko-KR')}개 항목(고유 장소 {insights.uniquePlaces.toLocaleString('ko-KR')}곳 · 질문{' '}
+            {insights.questionCount}개 · {insights.regionCount}개 지역)을 요청 때마다 다시 세어 계산합니다(하드코딩 0).
+          </p>
+        </div>
+        <ol className="evidence-grid">
+          {insights.evidence.map((e) => (
+            <li key={e.key} className="ev-card">
+              <p className="ev-kicker">
+                <span className="ev-step">{e.step}</span> {e.kicker}
+              </p>
+              <p className="ev-figure">{e.figure}</p>
+              <p className="ev-denom">{e.denominator}</p>
+              <p className="ev-basis">
+                <span className="ev-tag">근거</span> {e.basis}
+              </p>
+              <p className="ev-method">{e.method}</p>
+              <p className="ev-links">
+                <a href={e.genrankUrl} target="_blank" rel="noopener noreferrer">
+                  출처: {e.genrankLabel} <ArrowUpRight width={11} height={11} />
+                </a>
+                <Link href={e.detailUrl}>계산 표 보기 →</Link>
+              </p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <div className="shell">
@@ -1093,7 +1282,7 @@ export default function CourseExplorer({ regions, initial, initialLive, national
               개발 트랙 출품작이며 GenRank.com과 별개로 제작했습니다.
             </p>
             <p className="footer-links">
-              <Link href="/insights">데이터 인사이트 4가지</Link>
+              <Link href="/insights">빗길 AI 실측표 4장</Link>
               <span className="meta-dot">·</span>
               <Link href="/regions">지역별 코스 12곳</Link>
               <span className="meta-dot">·</span>

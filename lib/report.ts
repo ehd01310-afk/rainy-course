@@ -1,6 +1,6 @@
 import type { CoursePayload } from './types';
 
-/** 공유용 「한 장 대피 리포트」 텍스트 — 강수확률·합의·비 노출 점수를 한눈에 */
+/** 공유용 「한 장 대피 리포트」 텍스트 — 강수확률·합의·비 노출 점수를 한 줄 요약으로 */
 export function buildEvacReportText(course: CoursePayload, url?: string): string {
   const r = course.risk;
   const c = course.course;

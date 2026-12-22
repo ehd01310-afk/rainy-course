@@ -42,6 +42,11 @@ export interface PlanOptions {
   pins: Record<number, string>;
   /** 고르지 않을 장소 id (한 곳 바꾸기) */
   avoid: string[];
+  /**
+   * 이 장소 id들은 반드시 쓴다 — 가상 폭우 시뮬레이터가 ‘같은 3곳, 순서만 다시 계산’할 때 사용.
+   * 유형(카페·식당·스터디카페)별로 먼저 나온 id부터 자리에 배정하고, 순서(6가지 순열)는 날씨로 다시 고른다.
+   */
+  locked?: string[];
   now: Date;
 }
 
@@ -310,6 +315,16 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
   const avoidSet = new Set(opts.avoid);
   const chosen: { candidate: Candidate; pool: Candidate[]; startIdx: number }[] = [];
 
+  // 같은 3곳 고정(가상 폭우 시뮬레이터) — 유형별로 잠근 장소 id를 모아 둔다
+  const lockedByKind: Record<Kind, string[]> = { cafe: [], dining: [], study: [] };
+  if (opts.locked && opts.locked.length) {
+    for (const id of opts.locked) {
+      if (cafePool.some((c) => c.place.id === id)) lockedByKind.cafe.push(id);
+      else if (studyPool.some((c) => c.place.id === id)) lockedByKind.study.push(id);
+      else if (getAllDiningQuestions(region).some((q) => (q.places ?? []).some((pl) => pl.id === id))) lockedByKind.dining.push(id);
+    }
+  }
+
   const findPinned = (kind: Kind, id: string): Candidate | undefined => {
     if (kind === 'cafe') return cafePool.find((c) => c.place.id === id);
     if (kind === 'study') return studyPool.find((c) => c.place.id === id);
@@ -334,6 +349,16 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
     } else {
       pool = diningPool;
       startIdx = indexShift;
+    }
+
+    const lockedId = lockedByKind[kind].find((id) => !usedIds.has(id));
+    if (lockedId) {
+      const lock = findPinned(kind, lockedId);
+      if (lock) {
+        chosen.push({ candidate: lock, pool, startIdx });
+        usedIds.add(lock.place.id);
+        return;
+      }
     }
 
     const pinnedId = opts.pins[pos];

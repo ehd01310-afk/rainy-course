@@ -123,7 +123,11 @@ export async function resolveRegion(slug: string, opts: { fresh?: boolean } = {}
 }
 
 /** 코스 쿼리 → 장소(라이브 API 우선 → 스냅샷 폴백) + 날씨(실시간 또는 시나리오) → 코스 생성 */
-export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promise<CoursePayload> {
+export async function buildCourse(
+  q: CourseQuery,
+  now: Date = new Date(),
+  opts: { locked?: string[] } = {},
+): Promise<CoursePayload> {
   // 1) 장소 데이터: 키가 있으면 라이브 API 우선, 없거나 실패하면 스냅샷 폴백
   const resolved = await resolveRegion(q.region, { fresh: q.fresh || q.replan });
   const region = resolved.region;
@@ -159,6 +163,7 @@ export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promi
     replan: q.replan,
     pins: q.pins,
     avoid: q.avoid,
+    locked: opts.locked,
     now,
   });
 

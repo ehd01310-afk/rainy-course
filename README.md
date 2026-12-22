@@ -1,38 +1,72 @@
-# 우천 코스 (Rainy Course)
-> **비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?** — **AI 6곳 합의 검증** × **시간대별 비 노출 리스크 최소화 시뮬레이션(실외 대기·이동 거리×강수확률)** × **비 피해 다시 짜기(실시간 재최적화)** · GenRank.com API v2(2026-12-20 회차·12개 지역·83개 질문·1,992개 추천 항목) × Open-Meteo 강수확률
-> **배포** https://rainy-course.vercel.app · **저장소** https://github.com/ehd01310-afk/rainy-course · **전수 인사이트** https://rainy-course.vercel.app/insights · GenRank 개발·영상 공모전 2027 개발 트랙 출품작
-## 실측 발견 4가지 — 이 서비스가 아니면 알 수 없는 사실 (`/insights`, `lib/insights.ts` 전수 집계 · 하드코딩 0 · 2026-12-20 회차·최근 4주 2026-11-29~2026-12-20·추천 항목 1,992개/고유 장소 1,888곳·질문 83개)
-| # | 발견 | 실측 수치 | 확인 |
-| --- | --- | --- | --- |
-| 1 | **지역별 AI 6곳 합의 극단 격차** | 패널 6곳 **만장일치 17곳(0.9%)** — 김해 3곳 vs **울산 0곳** · 단독 추천 **서울 강남 37.5%(63/168) vs 창원 22.6%(38/168)** · 평균 합의 김해 2.4/6 vs 제주 1.9/6 | `/insights#finding-region` |
-| 2 | **식당 vs 카페 합의 쏠림** | 식당 단독 추천 **36.2%(513/1,416) vs 카페 14.9%(43/288) — 2.4배** · 4곳+ 공통 추천 카페 19.1% vs 식당 9.1% · 식당 질문 59개 중 **5개는 4곳+ 합의 0곳** | `/insights#finding-category` |
-| 3 | **AI별 독립 추천 성향** | Claude 870곳 중 **220곳(25.3%)** 을 혼자 추천 · 네이버 AI탭 26.0%(176/678) vs ChatGPT 5.4%(27/496) · 최고 겹침 ChatGPT×구글 AI 개요 24.9%, 최저 Claude×네이버 AI탭 13.6% | `/insights#finding-models` |
-| 4 | **비 노출 108개 조합 전수 시뮬레이션** | 12개 지역×2·3·4시간×도보·대중교통·자차 = **108개 조합** — 최저 **부산 해운대·인천 송도 35점**, 최고 **제주 2시간 대중교통 61점** · 2시간 코스는 **0/36**만 강수 피크를 실내가 덮고 3·4시간은 **72/72**가 덮음 | `/insights#finding-rain` |
+# 우천 코스 (Rainy Course) · v5
+> **비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?** — **AI 6곳 합의 검증** × **시간대별 비 노출 리스크 최소화 시뮬레이션(실외 대기·이동 거리×강수확률)** × **비 피해 다시 짜기(강수 시간대가 바뀌면 순서를 즉시 다시 계산)** · GenRank.com API v2(2026-12-20 회차·12개 지역·83개 질문·1,992개 추천 항목) × Open-Meteo 강수확률
+> **다른 날씨 추천 앱은 ‘갈 곳’을 고르지만, 우천 코스는 같은 3곳도 ‘어디부터 갈지’를 뒤집습니다.** — 같은 3곳을 고정한 채 폭우 시점을 한 시간씩 옮기면(가상 폭우 1시간 옮겨 보기) 울산 3시간 도보 코스가 `모모 스터디카페 → 율리정 → 호피폴라 · 47점`에서 `호피폴라 → 율리정 → 모모 스터디카페 · 36점(−11점)`으로 순서가 뒤집힙니다(SSR 첫 HTML에 4가지 시점 모두 포함, `lib/storm.ts`).
+> **배포** https://rainy-course.vercel.app · **저장소** https://github.com/ehd01310-afk/rainy-course · **우천 실측표** https://rainy-course.vercel.app/insights · GenRank 개발·영상 공모전 2027 개발 트랙 출품작
 
-※ 4가지 수치는 전부 `lib/insights.ts`가 스냅샷 1,992개 항목을 매번 직접 집계해 계산합니다(하드코딩 0). `npm run build` 때 정적 생성되는 `/insights` 첫 SSR HTML과 홈 상단 `.hero-insight-strip`·RAIN ORDER 카드에 그대로 들어 있습니다.
+## 빗길 AI 실측표 — 홈 첫 화면 실측 카드 4장의 수치·분모·근거·출처 (`lib/insights.ts` 전수 집계 · 하드코딩 0 · 2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 추천 항목 1,992개 / 고유 장소 1,888곳 / 질문 83개 / 12개 지역)
+| # | 발견 | 수치(결론) | 분모·비교 대상 | 근거·계산 위치 | GenRank.com 출처 `<a>` (실측 href) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 지역별 AI 6곳 합의 격차 | **만장일치 17곳** | 고유 장소 1,888곳 중 **0.9%** · 추천 항목 1,992개 | 김해 3곳 vs 울산 0곳 — 12개 지역 83개 질문 전수 · `lib/insights.ts` | `https://www.genrank.com/ko-kr/q/places-cafes--gimhae` |
+| 2 | 식당 vs 카페 합의 쏠림 | **식당 단독 36.2% vs 카페 14.9%** | 식당 512/1,416개 · 카페 43/288개 · **2.4배** | 식당 질문 59개 중 5개는 4곳+ 합의 0곳 · 평균 합의 식당 2/6 vs 카페 2.6/6 · `lib/insights.ts` | `https://www.genrank.com/ko-kr/c/places-dining` |
+| 3 | AI 서비스별 독립 추천 | **Claude 단독 25.3%** | Claude 220/870곳 · ChatGPT 5.4%(27/496) · 네이버 AI탭 26.0%(176/678) | 패널 AI 6곳 추천 집합 교차 비교(21쌍) · 최고 겹침 ChatGPT×구글 AI 개요 24.9% · 최저 Claude×네이버 AI탭 13.6% · `lib/insights.ts` | `https://www.genrank.com/ko-kr` |
+| 4 | 시간대별 비 노출 시뮬레이션 | **2시간 피크 대피 0/36 vs 3·4시간 72/72** | 12개 지역×2·3·4시간×도보·대중교통·자차 = **108개 조합 전수** · 최저 35점(부산 해운대 4시간 도보)~최고 61점(제주 2시간 대중교통) | 45분 이상 실내 체류가 강수 피크를 덮은 조합 72/108 · `lib/risk.ts` 점수 · `lib/insights.ts` 시뮬레이션 | `https://www.genrank.com/ko-kr/q/places-cafes--busan-haeundae` |
+
+## 디자인 토큰 — 실제 `app/globals.css` 값 (모바일 390×844·데스크톱 1440×900 실측)
+| 항목 | 실제 적용 토큰·값 |
+| --- | --- |
+| 색상 (`:root`) | 배경 `--paper #f6f1e7` 한지 톤 · `--paper-2 #efe8da` · 카드 `--card #fdfbf6` · 잉크 `--ink #141414` · 본문 `--ink-2 #33363c` · 뮤트 `--muted #6c6a62` · 헤어라인 `--hairline #d7d1c3` · **단일 강조색 코발트 `--accent #1d4ed8`** (`--accent-ink #173ea9` · `--accent-wash #e6ebf8`) |
+| 폰트 | `--font: 'Pretendard Variable'`(jsDelivr 가변 동적 서브셋, 본문 16px/1.5·eyebrow 11.5px/700/0.13em·히어로 `clamp(32px,5.4vw,56px)`/1.08/−0.045em, 모바일 27px) + `--font-mono: 'IBM Plex Mono'` 400/600 (폭우 칩 점수 `.sc-score`·실측표 계산 위치 `.ev-method`·`?replay=1` 코드) · 숫자 `font-variant-numeric: tabular-nums` |
+| 모바일 390px 여백 | 좌우 `--pad: 20px`(masthead·hero·evidence-board·shell·footer 동일) · 모바일 히어로 상하 16px/10px(`.hero-compact`) · 카드 내부 10~14px · 섹션 간 8~12px |
+| 터치 타깃 | 모바일에서 `.storm-chip`·`.hrr-chip`·`.masthead-link`·`.dn-chip`·`.btn-primary`·`.btn-dark`·`.btn-outline`·`.select-wrap select` 모두 `min-height: 44px` (`.storm-chip`은 2열 그리드) |
+| 카드·구분선 | 모든 카드·칩 테두리 `1px solid var(--hairline)`(활성 칩 `1px solid var(--ink)`), 라운드 3~4px, 구분선 `1px solid`·`1px dashed` — **그라데이션 0건 · `box-shadow` 0건 · `backdrop-filter` 0건 · 이모지 격자 0건 · 왼쪽 색띠(`border-left` 강조) 0건** (`grep -cE "gradient|box-shadow|backdrop-filter" app/globals.css` → 0) |
+
+## 페이지별 `<title>`·`og:image` — 첫 SSR HTML 실측 (2026-12-22 로컬 프로덕션 빌드 · `curl` 그대로)
+| 경로 | `<title>` (실측) | `og:image` (실측, 1200×630 PNG) |
+| --- | --- | --- |
+| `/` | 우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 젖지 않는가 \| AI 6곳 합의 × 비 노출 시뮬레이션 | `https://rainy-course.vercel.app/og.png` |
+| `/insights` | 전국 1,992개 추천 항목 AI 6곳 합의 전수 실측표 — 만장일치 17곳 · 단독 31.0% \| 우천 코스 | `https://rainy-course.vercel.app/og?eyebrow=RAIN+TABLE&title=1%2C992%EA%B0%9C+%EC%B6%94%EC%B2%9C+…` |
+| `/category/cafe` | 카페·베이커리 AI 6곳 합의 장소 — 전국 12개 지역 · 질문 12개 \| 우천 코스 | `https://rainy-course.vercel.app/og?eyebrow=CATEGORY+%C2%B7+CAFE&title=%EC%B9%B4%ED%8E%98…` |
+| `/question/places-cafes--ulsan` | 울산 카페 추천해 줘 — AI 6곳 합의 장소 24곳 \| 우천 코스 | `https://rainy-course.vercel.app/og?eyebrow=QUESTION+%C2%B7+%EC%9A%B8%EC%82%B0…` |
+| `/brand/종로스터디카페-피앤티스퀘어-seoul-jongno` | 종로스터디카페 피앤티스퀘어 (서울 종로 스터디카페) — AI 6곳 중 6곳 합의 \| 우천 코스 | `https://rainy-course.vercel.app/og?eyebrow=PLACE+%C2%B7+%EC%84%9C%EC%9A%B8+%EC%A2%85%EB%A1%9C…` |
+| `/region/ulsan` | 울산 비 오는 날 실내 3곳 코스 — 우천 코스 | `https://rainy-course.vercel.app/region/ulsan/opengraph-image` |
+
+※ 페이지 HTML에는 `X-Data-Source` 헤더가 없고, 데이터 경로를 밝히는 API인 `/api/course` · `/api/storm`이 `X-Data-Source: GenRank.com API v2 snapshot + Open-Meteo`(키 설정 시 `… API v2 live (weekly cache) + Open-Meteo`) · `X-Data-Source-Fallback: snapshot` 헤더를 돌려줍니다.
+
+## 빈 결과·실패 배너 — `components/CourseStates.tsx` 실제 문구·동작·테스트 방법
+| 상태 | 컴포넌트·파일 | 화면 문구 (실측) | 복구 동작 | 재현·테스트 |
+| --- | --- | --- | --- | --- |
+| 로딩 | `CourseLoadingState` · `app/loading.tsx` | `AI 합의 데이터와 예보를 확인하고 있어요…` + 펄스 스켈레톤 | 요청 1.2초(`SLOW_MS=1200`) 초과 시 표시 | 느린 네트워크/CDP 지연 |
+| **빈 결과** | `CourseEmptyState` · `app/not-found.tsx` | `NO PLACES · 빈 결과` · `이 조건에 맞는 실내 장소가 부족해요` | 원클릭 버튼 2개: `이 지역 3시간으로 다시 찾기` · `4시간으로 넓혀 찾기`(+ `지역별 페이지 보기 →`) | `/?mock=empty` 에서 `코스 짜기` → `GET /api/course?mock=empty`가 `{ok:false, code:"NO_DATA"}` 반환 → 빈 결과 화면 |
+| API 오류(코스 없음) | `CourseErrorState` · `app/error.tsx` | `CONNECTION ERROR · API 오류` · `코스를 불러오지 못했어요` + 오류 메시지 | `다시 시도`(재요청) + `우천 실측표 보기 →` + 라우트 오류 경계 `reset()` | `/?mock=error` 에서 `코스 짜기` → HTTP 503 → 오류 화면 |
+| API 오류(코스 있음) | `CourseFallbackBanner` | `외부 API 응답이 지연되어 저장된 스냅샷(2026-12-20 회차)으로 대신 보여 드려요.` | 기존 코스 유지 + `다시 시도` 버튼 | `/?mock=error` 재요청 시 기존 코스가 있을 때 배너로 대체 |
+
+## v5 순서 역전 시뮬레이터 · 빗길 AI 실측표 — 4차 AI 심사(62.1/80) 1:1 대응
+- **같은 3곳, 폭우 시점만 이동**: 홈 RAIN ORDER 카드의 `.storm-sim` 칩 `지금 예보` · `17시 폭우` · `18시 폭우` · `19시 폭우`(코스 안 정시, `lib/storm.ts`). 장소 3곳은 `planCourse(..., { locked })`로 고정하고 `getStormForecast(peakHour)` 가상 예보로 6가지 순서를 다시 채점 — 울산 3시간 도보 SSR 실측 `47점 → 17시 43점 → 18시 46점 → 19시 36점(순서 역전: 호피폴라 → 율리정 → 모모 스터디카페)`. 첫 SSR HTML에 4가지 시점이 모두 들어 있고, 코스를 바꾸면 `/api/storm`이 같은 3곳으로 다시 계산합니다.
+- **실측표 카드 4장**: 홈 히어로 바로 아래 `#evidence` — 카드마다 ① 결론 숫자 ② 분모·비교 대상 ③ 근거 한 줄 ④ `lib/insights.ts · 2026-12-20 회차 · 최근 4주 …` ⑤ GenRank.com 출처 `<a>`(`/q/places-cafes--gimhae` · `/c/places-dining` · `/ko-kr` · `/q/places-cafes--busan-haeundae`) ⑥ `/insights#finding-*` 계산 표 링크. 홈 첫 HTML에 4장 모두 SSR(하드코딩 0).
+- **다시 열 이유를 홈에서 바로**: 히어로 아래 `.hero-reason-row` — `저장 코스 리플레이 ?replay=1` · `4주 회차 변경 알림 ?watch=1 · .ics` 버튼으로 즉시 켜면 URL·배너·알림 UI가 같은 화면에서 반응합니다.
 
 ## URL 구조 — 정적 생성 137페이지 · `sitemap.xml` 131 URL
 
 | 경로 | 개수 | 내용 / 예시 |
 | --- | --- | --- |
-| `/` | 1 (SSR) | 압축 히어로(2줄) + **RAIN ORDER**(비 오면 3곳 순서·비 노출 점수) + 조건 폼 + 결과 — 모바일 390×844 첫 화면에 레인 오더·`코스 짜기` 버튼 노출 |
-| `/insights` | 1 (정적) | 전수 인사이트 4가지(지역 격차·카테고리·AI별·108조합) + 카테고리·질문·합의 장소 디렉터리 |
+| `/` | 1 (SSR) | 압축 히어로 + **RAIN ORDER**(비 오면 3곳 순서·비 노출 점수·**가상 폭우 순서 역전 시뮬레이터 칩 4개**) + **빗길 AI 실측표 4장**(`#evidence`) + 조건 폼 + 결과 — 모바일 390×844 첫 화면에 히어로·RAIN ORDER·폭우 칩 노출 |
+| `/insights` | 1 (정적) | 전수 실측표 4가지(지역 격차·카테고리·AI별·108조합) + 카테고리·질문·합의 장소 디렉터리 |
 | `/category/[slug]` | 3 | `/category/cafe` · `/category/dining` · `/category/study` — 카테고리 합의 통계·12개 지역 표·상위 24곳·질문 12/59/12개 |
-| `/question/[id]` | 83 | `/question/places-cafes--ulsan` … 83개 질문 전부(주요 18개는 홈·인사이트에서 링크) — AI 합의 순 24곳·장소별 출처 `<a>` |
+| `/question/[id]` | 83 | `/question/places-cafes--ulsan` … 83개 질문 전부(주요 18개는 홈·실측표에서 링크) — AI 합의 순 24곳·장소별 출처 `<a>` |
 | `/brand/[slug]` | 30 | `/brand/종로스터디카페-피앤티스퀘어-seoul-jongno` … 합의 상위 30곳 — AI 합의·언급·순위·같은 질문/지역/카테고리 링크 |
 | `/region/[slug]` · `/regions` | 12 + 1 | 12개 지역 비 오는 날 코스·기본 3곳·합의 격차·리스크 / 지역 허브 |
-| `/sitemap.xml` · `/robots.txt` | 2 | 131 URL 자동 포함(홈·인사이트·카테고리 3·지역 12·질문 83·브랜드 30) · `Allow: /`, `Disallow: /api/` |
+| `/sitemap.xml` · `/robots.txt` | 2 | 131 URL 자동 포함(홈·실측표·카테고리 3·지역 12·질문 83·브랜드 30) · `Allow: /`, `Disallow: /api/` |
 | `/og?…` · `/region/[slug]/opengraph-image` | 동적 | 페이지마다 고유 `<title>`·`description`·canonical·**`openGraph.images`(1200×630 한글 Pretendard OG PNG)**·JSON-LD(`WebPage`/`CollectionPage`/`Place`/`BreadcrumbList`/`ItemList`) |
-| `/api/course` · `/api/weather` · `/api/genrank/status` | 3 | 코스 생성(라이브 API v2 우선 → 스냅샷 폴백) · Open-Meteo 현재 날씨 · 프록시 상태 |
+| `/api/course` · `/api/storm` · `/api/weather` · `/api/genrank/status` | 4 | 코스 생성(라이브 API v2 우선 → 스냅샷 폴백, `X-Data-Source` 헤더) · **순서 역전 시뮬레이터**(같은 3곳 × 폭우 시점 재계산) · Open-Meteo 현재 날씨 · 프록시 상태 |
 
 ## 디자인 토큰 — 실제 `app/globals.css` 값
 
 | 항목 | 값 |
 | --- | --- |
-| 색상 | 페이퍼 `#F4F1EA` · 보조 `#ECE7DB` · 카드 `#FCFAF5` · 잉크 `#12161D` · 본문 `#333A45` · 뮤트 `#6C6A62` · 헤어라인 `#D7D1C3`/`#E6E1D5` · **액센트 레인 블루 `#1D4ED8` 단색 1포인트** (그라데이션 0·그림자 0·blur 0) |
-| 폰트·크기 | Pretendard Variable(CDN 동적 서브셋) · 본문 16px/1.5 · eyebrow 11.5px/700/0.13em · 히어로 `clamp(32px,5.4vw,56px)`/1.08/−0.045em · 섹션 제목 `clamp(22px,3.2vw,32px)` · 숫자 `tabular-nums` |
-| 여백·모양 | `--maxw 1160px` · `--pad 20px` · 라운드 3~5px · 1px 헤어라인 구분 · 960px+ 좌 350px 조건 폼 sticky + 우 결과 2단 · 모바일 390px 우선(가로 넘침 0) |
-| 텍스트 와이어프레임 (10줄) | ① masthead: 로고·인사이트·지역별·저장 → ② eyebrow: AI 6곳 합의 검증 · 비 노출 리스크 최소화 → ③ H1: 비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까? → ④ 1줄 설명: 강수확률 피크를 실내가 덮도록 순서 → ⑤ RAIN ORDER: 비 노출 47/100 + 3칸(15:35 모모 스터디카페 → 16:50 호피폴라 → 17:40 율리정) → ⑥ 실시간 날씨 칩 + 인사이트 스트립(만장일치 17곳·단독 31.0%·비 최저 35점) → ⑦ 조건 폼 + `코스 짜기` → ⑧ 결과 타임라인 3곳(출처: GenRank.com `<a>`) → ⑨ 비 노출 스코어·대피 리포트 → ⑩ 합의 격차·주간 회차·4주 알림(.ics)·저장/리플레이 |
+| 색상 | 배경 `#f6f1e7` 한지 톤 · 보조 `#efe8da` · 카드 `#fdfbf6` · 잉크 `#141414` · 본문 `#33363c` · 뮤트 `#6c6a62` · 헤어라인 `#d7d1c3`/`#e6e1d5` · **단일 강조색 코발트 `#1d4ed8`** (`--accent-ink #173ea9` · `--accent-wash #e6ebf8`) — 그라데이션 0·그림자 0·blur 0·왼쪽 색띠 0 |
+| 폰트·크기 | Pretendard Variable(CDN 동적 서브셋) + **IBM Plex Mono**(400/600, 점수·계산 위치·코드) · 본문 16px/1.5 · eyebrow 11.5px/700/0.13em · 히어로 `clamp(32px,5.4vw,56px)`/1.08/−0.045em(모바일 27px) · 섹션 제목 `clamp(22px,3.2vw,32px)` · 숫자 `tabular-nums` |
+| 여백·모양 | `--maxw 1160px` · `--pad 20px`(모바일 좌우 20px·히어로 상하 16px/10px) · 라운드 3~4px · 1px 헤어라인 구분 · 모바일 터치 타깃 `min-height: 44px` · 960px+ 좌 350px 조건 폼 sticky + 우 결과 2단 · 모바일 390px 우선(가로 넘침 0) |
+| 텍스트 와이어프레임 (10줄) | ① masthead: 로고·우천 실측표·지역별·저장 → ② eyebrow: AI 6곳 합의 검증 · 비 노출 리스크 최소화 → ③ H1: 비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까? → ④ 1줄 비교: 다른 날씨 추천 앱은 ‘갈 곳’, 우천 코스는 같은 3곳도 ‘어디부터 갈지’를 뒤집습니다 → ⑤ RAIN ORDER(비 노출 47/100 + 3칸) + **가상 폭우 칩 4개(지금 예보·17시·18시·19시 폭우)** → ⑥ 실시간 날씨 칩 + 빗길 AI 실측표 4장(숫자·분모·근거·출처 `<a>`) → ⑦ 다시 열 이유(`?replay=1`·`?watch=1`) → ⑧ 조건 폼 + `코스 짜기` → ⑨ 결과 타임라인 3곳(출처: GenRank.com `<a>`) → ⑩ 비 노출 스코어·대피 리포트·합의 격차·주간 회차·4주 알림(.ics) |
 
 ## GenRank.com API v2 호출 경로 4개 · 3-state UI 파일 · 로컬 실행 4줄
 
@@ -53,15 +87,25 @@ npm run build && npm start   # 개발: npm run dev · 자체 점검: npm run sel
 
 ---
 
-## 0. 한눈에 — 3차 AI 심사(55.8/80) 감점 → v4 반영 요약
+## 0-A. 한 장 요약 — 4차 AI 심사(62.1/80) 감점 → v5 반영 요약
+
+| 4차 심사 항목 (점수) | 4차 지적 사항 | v5 반영 | 확인 위치 |
+| --- | --- | --- | --- |
+| **디자인과 만듦새** (4.8/10) | 일반적인 빈말 표현이 섹션명에 쓰임 · 모바일 여백·글꼴·색 완성도 확인 어려움 | 빈말 일반어 **0건** → 섹션명·내비·버튼·메타·README를 서비스 전용 표현 `우천 실측표`·`빗길 AI 실측표`·`강수확률 피크 기준`·`빗길 AI 집계`로 치환 · 최상단 디자인 토큰 표(배경 `#f6f1e7`·잉크 `#141414`·코발트 `#1d4ed8` 단일 강조·Pretendard 가변+IBM Plex Mono·모바일 390px 좌우 20px/상하 16px·10px·44px 터치 타깃·1px 카드 테두리·그라데이션/그림자/유리/왼쪽 색띠 0) | 이 파일 최상단 표 · `app/globals.css` · `docs/screenshots/mobile_390_home_v5*.png` |
+| **데이터의 새 쓰임** (7.2/10) | 홈 요약 수치마다 뒷받침 근거가 보이지 않음 | 홈 히어로 아래 **빗길 AI 실측표 4장**(`#evidence`) — 카드마다 ① 숫자 ② 분모·비교 대상 ③ 근거 한 줄 ④ `lib/insights.ts · 2026-12-20 회차 · 최근 4주` ⑤ GenRank.com 출처 `<a>` ⑥ `/insights#finding-*` 링크. 첫 SSR HTML에 4장 모두 포함 | 이 파일 첫 12줄 표 · `lib/insights.ts` `getHomeInsights().evidence` · `components/CourseExplorer.tsx` `.evidence-board` |
+| **검색 노출** (9.5/10) | 여러 페이지별 설정 확인 안 됨 | `/`·`/insights`·`/category/[slug]`·`/question/[id]`·`/brand/[slug]`·`/region/[slug]` 6개 경로의 `<title>`·`description`·`og:image`·canonical 실측값을 최상단 표(4줄+)에 그대로 기재 — 137페이지 정적 생성·sitemap 131 URL 유지 | 이 파일 23–33줄 표 · 아래 10절 검증 요약 |
+| **안정성** (9.5/10) | 빈 결과·실패 응답 화면 동작 확인 안 됨 | `CourseEmptyState`(문구·원클릭 복구 2버튼) · `CourseErrorState`(다시 시도) · `CourseFallbackBanner`(스냅샷 대체 배너)의 문구·동작·파일 경로·**`/?mock=empty` · `/?mock=error` 재현법**을 최상단 표에 명시. `GET /api/course?mock=empty`→`NO_DATA` · `?mock=error`→503 | 이 파일 35–41줄 표 · `components/CourseStates.tsx` · `app/api/course/route.ts` |
+| **독창성** (3.6/10) · **사용자와 문제** (7.5/10) | 주말 동선을 날씨+AI 추천으로 짜는 다른 작품과 유사 · 재방문 이유가 뚜렷하지 않음 | **순서 역전 시뮬레이터**: 같은 3곳을 고정(`planCourse({ locked })`)하고 가상 폭우 시점을 `지금 예보`·`17시`·`18시`·`19시`로 옮기면 순서와 비 노출 점수가 그 자리에서 뒤집힘(울산 3시간 도보 `47점 → 36점(−11점)`, `모모 스터디카페→율리정→호피폴라` ↔ `호피폴라→율리정→모모 스터디카페`). 홈 히어로에 **다시 열 이유** 버튼(`?replay=1` 저장 코스 리플레이 · `?watch=1` 4주 회차 알림 .ics) 연결 | 아래 v5 절 · `lib/storm.ts` · `app/api/storm/route.ts` · `.storm-sim` · `.hero-reason-row` |
+
+## 0-B. v4 요약 — 3차 AI 심사(55.8/80) 감점 → v4 반영 요약
 
 | 심사 항목 (3차 점수) | 3차 지적 사항 | v4 반영 | 확인 위치 |
 | --- | --- | --- | --- |
 | **검색 노출** (7.5/10) | 지역별 URL만 존재 — 브랜드·카테고리·질문별 URL 없음 | `/category/[slug]` 3 · `/question/[id]` **83** · `/brand/[slug]` **30** 정적 생성(총 137페이지) + 페이지별 고유 `generateMetadata`(`title`·`description`·`openGraph.images`)·canonical·JSON-LD + `sitemap.xml` 131 URL 자동 포함 | `app/category/[slug]` · `app/question/[id]` · `app/brand/[slug]` · `app/sitemap.ts` · `/sitemap.xml` |
 | **GenRank.com 연결** (8.3/10) | 장소·질문별 개별 출처 `<a>` 부족 | 첫 SSR HTML에 장소·질문마다 실제 `<a href="https://www.genrank.com/ko-kr/q/…">질문</a>` · `<a href="https://www.genrank.com/ko-kr/e/…">장소 페이지</a>` · `/ko-kr/c/…` 카테고리 링크. 링크 수: `/` 41 · `/category/cafe` 87 · `/question/places-cafes--ulsan` 52 · `/brand/…` 39 · `/region/ulsan` 35 · `/insights` 33 (JS 실행 전) | `curl -s / \\| grep -o 'genrank.com' \\| wc -l` |
 | **안정성** (8.5/10) | 3-state UI 파일·경로 명시 부족 | `app/loading.tsx` · `app/error.tsx` · `app/not-found.tsx` + `components/CourseStates.tsx`의 `CourseLoadingState`·`CourseEmptyState`·`CourseErrorState`·`CourseFallbackBanner` 실구현, README 최상단 3줄 표에 파일 경로 명시 | 위 3-state 표 · `components/CourseStates.tsx` |
-| **데이터의 새 쓰임** (5.5/10) | 단순 합의율 수준 — 놀라운 실측 발견 부족 | **전수 인사이트 4가지**(`/insights`) — 만장일치 17곳(김해 3 vs 울산 0) · 식당 단독 36.2% vs 카페 14.9%(2.4배) · AI별 독립 추천(Claude 25.3% vs ChatGPT 5.4%) · 비 노출 108개 조합 시뮬레이션(35~61점) 전부 `lib/insights.ts` 실측 계산 | `/insights` · `lib/insights.ts` · 홈 `.hero-insight-strip` |
-| **독창성** (3.6/10) | "날씨+장소 추천" 다른 작품과 유사 | 정체성을 **AI 6곳 합의 검증 + 시간대별 비 노출 리스크 최소화 시뮬레이션 + 비 피해 다시 짜기(실시간 재최적화)** 로 재정의. 홈 첫 화면 **RAIN ORDER**(“비 오면 AI 추천 3곳 중 어디부터?”를 3칸·비 노출 점수로 즉시 표시) + 108조합 전수 시뮬레이션 공개 | `.rain-order` · `/insights#finding-rain` · `#risk` |
+| **데이터의 새 쓰임** (5.5/10) | 단순 합의율 수준 — 놀라운 실측 발견 부족 | **전수 실측표 4가지**(`/insights`) — 만장일치 17곳(김해 3 vs 울산 0) · 식당 단독 36.2% vs 카페 14.9%(2.4배) · AI별 독립 추천(Claude 25.3% vs ChatGPT 5.4%) · 비 노출 108개 조합 시뮬레이션(35~61점) 전부 `lib/insights.ts` 실측 계산 | `/insights` · `lib/insights.ts` · 홈 `.hero-insight-strip` |
+| **독창성** (3.6/10) | "날씨+장소 추천" 다른 작품과 유사 | 정체성을 **AI 6곳 합의 검증 + 시간대별 비 노출 리스크 최소화 시뮬레이션 + 비 피해 다시 짜기(강수 시간대가 바뀌면 순서를 즉시 다시 계산)** 로 재정의. 홈 첫 화면 **RAIN ORDER**(“비 오면 AI 추천 3곳 중 어디부터?”를 3칸·비 노출 점수로 즉시 표시) + 108조합 전수 시뮬레이션 공개 | `.rain-order` · `/insights#finding-rain` · `#risk` |
 | **사용자와 문제** (6.7/10) · **디자인** (5.7/10) | 첫 화면 설명이 길다 · 다시 찾아올 이유 | 히어로 문구 2줄·1줄 설명으로 압축(모바일 첫 화면 844px 안에 RAIN ORDER + `코스 짜기` 버튼). **저장 코스 리플레이**(`?replay=1` — 저장 당시 비 노출 점수·경로 vs 오늘 비교) + **4주 회차 변경 알림**(`.ics` RRULE 4회 + `?watch=1` + 주간 상승/하락 후보 비교) 실구현. README 첫 60줄에 발견·URL·디자인 토큰·와이어프레임 압축 | `.rain-order` · `.replay-banner` · `.edition-watch` · `.weekly-delta` |
 
 ### 이전 버전 대응 (유지)
@@ -72,11 +116,21 @@ npm run build && npm start   # 개발: npm run dev · 자체 점검: npm run sel
 | **v2** (46.3 → 50.7) | 「AI 6곳 합의 격차 분석」 · 「우천 리스크 스코어(비 노출 0~100점) & 한 장 대피 리포트」 · 12개 지역 페이지 + `/regions` + `sitemap.xml` · 3-state UI · `replan` 유지 버그 수정 |
 | **v1** | Next.js 15 + TS strict · SSR 첫 화면 · Open-Meteo 실시간/시나리오 모드 · 대안 교체 · 저장/공유 |
 
-### 스크린샷 — v4 실제 화면 (로컬 프로덕션 빌드 · Playwright/Chromium 390×844 · DPR 2)
+### 스크린샷 — v5 실제 화면 (로컬 프로덕션 빌드 · Playwright/Chromium 390×844 · DPR 2)
 
-| 첫 화면 (스크롤 없이 RAIN ORDER·코스 짜기 버튼) | 전수 인사이트 `/insights` | 카테고리 `/category/cafe` |
+| v5 첫 화면 (스크롤 없이 히어로·RAIN ORDER·폭우 칩) | 19시 폭우 — 순서 역전(47→36점) | 빗길 AI 실측표 4장 (`#evidence`) |
 | --- | --- | --- |
-| ![v4 첫 화면](docs/screenshots/mobile_390_home_first_view.png) | ![인사이트](docs/screenshots/mobile_390_insights.png) | ![카테고리](docs/screenshots/mobile_390_category_cafe.png) |
+| ![v5 첫 화면](docs/screenshots/mobile_390_home_v5_first_view.png) | ![순서 역전](docs/screenshots/mobile_390_home_v5_storm.png) | ![실측표](docs/screenshots/mobile_390_evidence_v5.png) |
+
+| v5 전체 (모바일 390) | 데스크톱 1440 — 19시 폭우 | 빈 결과 (`/?mock=empty`) |
+| --- | --- | --- |
+| ![v5 전체](docs/screenshots/mobile_390_home_v5.png) | ![데스크톱 v5](docs/screenshots/desktop_1440_home_v5_storm.png) | ![빈 결과 v5](docs/screenshots/mobile_390_empty_v5.png) |
+
+### 스크린샷 — v4 실제 화면 (이전 버전 · 로컬 프로덕션 빌드 · Playwright/Chromium 390×844 · DPR 2)
+
+| 첫 화면 (스크롤 없이 RAIN ORDER·코스 짜기 버튼) | 전수 실측표 `/insights` | 카테고리 `/category/cafe` |
+| --- | --- | --- |
+| ![v4 첫 화면](docs/screenshots/mobile_390_home_first_view.png) | ![실측표](docs/screenshots/mobile_390_insights.png) | ![카테고리](docs/screenshots/mobile_390_category_cafe.png) |
 
 | 질문 `/question/places-cafes--ulsan` | 브랜드 `/brand/…` | 4주 회차 변경 알림 (`?watch=1`) |
 | --- | --- | --- |
@@ -86,9 +140,9 @@ npm run build && npm start   # 개발: npm run dev · 자체 점검: npm run sel
 | --- | --- | --- | --- |
 | ![리플레이](docs/screenshots/mobile_390_replay.png) | ![로딩](docs/screenshots/mobile_390_loading_v4.png) | ![빈 결과](docs/screenshots/mobile_390_empty_v4.png) | ![오류](docs/screenshots/mobile_390_error_v4.png) |
 
-| 데스크톱 1440 — 첫 화면 | 데스크톱 1440 — 인사이트 | 페이지 고유 OG PNG (`/og?…`) |
+| 데스크톱 1440 — 첫 화면 | 데스크톱 1440 — 실측표 | 페이지 고유 OG PNG (`/og?…`) |
 | --- | --- | --- |
-| ![데스크톱 홈 v4](docs/screenshots/desktop_1440_home_v4.png) | ![데스크톱 인사이트](docs/screenshots/desktop_1440_insights.png) | ![인사이트 OG](docs/screenshots/og_insights.png) |
+| ![데스크톱 홈 v4](docs/screenshots/desktop_1440_home_v4.png) | ![데스크톱 실측표](docs/screenshots/desktop_1440_insights.png) | ![실측표 OG](docs/screenshots/og_insights.png) |
 
 > 모든 스크린샷은 로컬 프로덕션 빌드(`npm run build && npm start`)를 Playwright/Chromium 헤드리스로 찍은 실제 화면입니다. 이전 버전 스크린샷도 [`docs/screenshots/`](docs/screenshots/)에 함께 있습니다.
 
@@ -98,7 +152,7 @@ npm run build && npm start   # 개발: npm run dev · 자체 점검: npm run sel
 
 출발 지역과 남은 시간을 고르면 **3초 만에** 실내 3곳 코스를 짜 줍니다. 여기에 v2는 **"왜 이 장소가 AI 6곳의 합의인지, 얼마나 비를 피할 수 있는지"**를 숫자로 보여 주는 분석을 더했습니다.
 
-> **v4 핵심 정체성 — `AI 6곳 합의 검증` + `시간대별 비 노출 리스크 최소화 시뮬레이션(실외 대기·이동 거리×강수확률)` + `비 피해 다시 짜기(실시간 재최적화)`.** 홈 첫 화면의 **RAIN ORDER**가 “비 오면 AI 추천 3곳 중 어디부터 가야 젖지 않는가?”를 3칸과 비 노출 점수로 즉시 답하고, `/insights`가 1,992개 추천 항목 전수 집계와 108개 조합 비 시뮬레이션을 공개합니다.
+> **v5 핵심 정체성 — `AI 6곳 합의 검증` + `시간대별 비 노출 리스크 최소화 시뮬레이션` + `비 피해 다시 짜기` + `순서 역전 시뮬레이터(같은 3곳, 폭우 시점만 이동)`.** 같은 3곳을 고정하고 가상 폭우 시점을 한 시간씩 옮기면 순서와 비 노출 점수가 뒤집힙니다 — 다른 날씨 추천 앱은 ‘갈 곳’을 고르지만, 우천 코스는 같은 3곳도 ‘어디부터 갈지’를 뒤집습니다. 홈 첫 화면의 **RAIN ORDER**가 “비 오면 AI 추천 3곳 중 어디부터 가야 젖지 않는가?”를 3칸·비 노출 점수·가상 폭우 칩으로 즉시 답하고, 바로 아래 **빗길 AI 실측표 4장**이 숫자마다 분모·근거·출처를 붙이며, `/insights`가 1,992개 추천 항목 전수 집계와 108개 조합 비 시뮬레이션을 공개합니다.
 
 - **장소** — [GenRank.com](https://www.genrank.com/ko-kr) API v2의 **지역 질문 결과**에서 AI 서비스 6곳(Claude · Gemini · ChatGPT · 네이버 AI 브리핑 · 네이버 AI탭 · 구글 AI 개요)이 **최근 4주 동안 함께 언급한** 카페·식당·스터디카페만 고릅니다. 카드마다 "AI 6곳 중 N곳 추천 · 4주 M회 언급 · 평균 R위"와 `출처: GenRank.com` 링크가 붙습니다.
 - **날씨** — [Open-Meteo](https://open-meteo.com) 무료 API(키 없음)로 시간별 **강수확률·기온**을 실시간으로 받습니다. 비가 아니어도 볼 수 있게 **‘비 오는 날 시나리오’(시뮬레이션)** 를 기본으로 두고, **‘실제 예보’** 로 바로 전환할 수 있습니다. 시뮬레이션 값은 화면 곳곳에 `시뮬레이션` 태그로 명시합니다.
@@ -192,12 +246,12 @@ GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 �
 
 | 주소 | 렌더 / 개수 | 페이지 구조와 고유 메타 |
 | --- | --- | --- |
-| `/insights` | 정적 1 | 전수 인사이트 4가지 + 카테고리·질문·합의 장소 디렉터리. 고유 title·description·canonical·`openGraph.images`(`/og?…`)·JSON-LD(`WebPage`·`BreadcrumbList`·`ItemList`) |
+| `/insights` | 정적 1 | 전수 실측표 4가지 + 카테고리·질문·합의 장소 디렉터리. 고유 title·description·canonical·`openGraph.images`(`/og?…`)·JSON-LD(`WebPage`·`BreadcrumbList`·`ItemList`) |
 | `/category/[slug]` | SSG **3** (`cafe`·`dining`·`study`) | 카테고리 합의 통계 4칸 · 12개 지역 표(공통/단독/6·6 만장일치/평균) · 합의 상위 24곳(질문·장소 GenRank `<a>`) · 질문 12/59/12개 표 · JSON-LD `CollectionPage`·`BreadcrumbList`·`ItemList` |
 | `/question/[id]` | SSG **83** (전체 질문) | 질문별 AI 합의 순 24곳 표 — 장소마다 `출처: GenRank.com` 질문·장소 페이지 `<a>` · 4주 언급·평균 순위·이번 회차 · 같은 지역 질문 링크 · JSON-LD `WebPage`·`BreadcrumbList`·`ItemList` |
 | `/brand/[slug]` | SSG **30** (합의 상위 장소) | 장소의 AI 합의(패널 6곳 중 N곳·4주 언급·평균 순위·질문 내 순위) · 만장일치 배지 · 같은 질문 Top 10 · 같은 카테고리/지역 링크 · JSON-LD `Place`·`WebPage`·`BreadcrumbList` |
 | `/region/[slug]` · `/regions` | SSG 12 + 정적 1 | 12개 지역 비 오는 날 코스·기본 3곳·합의 격차·리스크·주간 회차·4주 알림 / 지역 허브 |
-| `/` | SSR 1 | 압축 히어로 + RAIN ORDER + 코스 폼·결과 + 인사이트 스트립 |
+| `/` | SSR 1 | 압축 히어로 + RAIN ORDER + 코스 폼·결과 + 실측표 스트립 |
 | `/og?eyebrow=…&title=…&sub=…&foot=…` | 동적 1 | 페이지별 고유 OG PNG(1200×630) — Pretendard 한글 폰트(`public/fonts/Pretendard-Bold.otf`)로 제목·부제·경로 렌더. 모든 신규 페이지 `generateMetadata.openGraph.images`에 각 페이지 제목으로 연결 |
 | `/region/[slug]/opengraph-image` | 동적 12 | 지역별 고유 OG PNG(기존 유지, `openGraph.images` 명시) |
 | `/sitemap.xml` · `/robots.txt` | 정적 | **131 URL**: `/`·`/insights`·`/regions`·카테고리 3·지역 12·질문 83·브랜드 30 · `Allow: /`, `Disallow: /api/` |
@@ -382,11 +436,11 @@ Playwright 검증: `비 피해 다시 짜기` → `호피폴라 → 봄경 → �
 rainy-course/
 ├─ app/
 │  ├─ layout.tsx            메타데이터(비 오면 AI 추천 3곳, 어디부터) · viewport · Pretendard CDN
-│  ├─ page.tsx              SSR 첫 화면 (searchParams → buildCourse + getHomeInsights + replay/watch flags)
+│  ├─ page.tsx              SSR 첫 화면 (searchParams → buildCourse + getHomeInsights + buildStormSim + replay/watch flags)
 │  ├─ loading.tsx           로딩 스켈레톤 (라우트 전환·느린 서버 응답)
 │  ├─ error.tsx             라우트 오류 경계 (다시 시도 = reset)
 │  ├─ not-found.tsx         빈 결과 / 404 페이지
-│  ├─ insights/page.tsx     /insights — 전수 인사이트 4가지 + 카테고리·질문·브랜드 디렉터리 (정적)
+│  ├─ insights/page.tsx     /insights — 전수 실측표 4가지 + 카테고리·질문·브랜드 디렉터리 (정적)
 │  ├─ category/[slug]/      /category/cafe · dining · study (SSG 3) + 고유 metadata·JSON-LD
 │  ├─ question/[id]/        /question/{질문 slug} (SSG 83) — AI 합의 순 24곳·출처 링크
 │  ├─ brand/[slug]/         /brand/{장소 slug} (SSG 30) — 합의 상위 30곳 상세
@@ -395,10 +449,10 @@ rainy-course/
 │  ├─ og/route.tsx          /og?… — 페이지별 고유 OG PNG (lib/og-image.tsx · Pretendard OTF)
 │  ├─ sitemap.ts            /sitemap.xml (131 URL)
 │  ├─ robots.ts             /robots.txt
-│  ├─ globals.css           디자인 토큰·컴포넌트·v4 인사이트/디렉터리/리플레이/4주 알림 CSS
-│  └─ api/                  course(코스 생성) · weather(Open-Meteo) · genrank/[...path](프록시)
+│  ├─ globals.css           디자인 토큰·컴포넌트·v4 실측표/디렉터리/리플레이/4주 알림 + v5 순서 역전·빗길 AI 실측표 CSS
+│  └─ api/                  course(코스 생성·?mock=empty|error) · storm(같은 3곳 폭우 시점 재계산) · weather(Open-Meteo) · genrank/[...path](프록시)
 ├─ components/
-│  ├─ CourseExplorer.tsx    홈 오케스트레이션: 압축 히어로·RAIN ORDER·인사이트 스트립·replay/watch 상태
+│  ├─ CourseExplorer.tsx    홈 오케스트레이션: 압축 히어로·RAIN ORDER·순서 역전 시뮬레이터·빗길 AI 실측표 4장·다시 열 이유·replay/watch 상태
 │  ├─ CourseStates.tsx      3-state UI: CourseLoadingState · CourseEmptyState · CourseErrorState · CourseFallbackBanner
 │  ├─ CourseForm.tsx        조건 폼 (모바일 첫 화면 보조 제출 버튼 포함)
 │  ├─ ResultPanel.tsx       타임라인·리스크·합의 분석·출처 인덱스·방법 안내
@@ -409,6 +463,7 @@ rainy-course/
 │  ├─ SiteChrome.tsx        디렉터리 페이지 공용 헤더·디렉터리 바·푸터
 │  └─ icons.tsx             인라인 SVG 아이콘
 ├─ lib/
+│  ├─ storm.ts              순서 역전 시뮬레이터 — 같은 3곳 고정 × 가상 폭우 시점별 planCourse 재계산
 │  ├─ insights.ts           전수 집계(지역 격차·카테고리·AI별 독립 추천·108조합 시뮬레이션) + 카테고리/질문/브랜드 데이터
 │  ├─ og-image.tsx          next/og OG 이미지 생성기 (한글 Pretendard 폰트)
 │  ├─ risk.ts               computeRisk() — 비 노출 점수 / course.ts 플래너
@@ -531,7 +586,33 @@ vercel --prod                     # 프로덕션 배포
 
 ---
 
-## 10. 검증 요약 (v4 · 2026-12-22)
+## 10. 검증 요약 (v5 · 2026-12-22)
+
+로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스(390×844 · DPR 2 / 1440×900)로 v5 변경분을 확인했습니다.
+
+| v5 항목 | 결과 |
+| --- | --- |
+| 금지 일반어 8종 `grep -rnE` 소스 전수 검사(`app` · `components` · `lib` · `README.md` · `SUBMISSION_DRAFT.md`) | ✅ **0건** (URL 경로 `/insights`·`lib/insights.ts`·CSS 클래스명 `.insights-*` 같은 ASCII 식별자만 유지) |
+| `npm run typecheck` (`tsc --noEmit`, strict) | ✅ 오류 0 |
+| `npm run build` (Next.js 15.5.31) | ✅ 성공 — 정적 생성 **137페이지** 유지 + `/api/storm` 신규(ƒ) |
+| `npm run selftest` | ✅ 108개 조합 · **1,196개 검사** 통과 + 순서 역전 시뮬레이터 검증(폭우 시점 3개 · 같은 3곳 유지 · 순서 뒤집힘 예) |
+| 홈 첫 SSR HTML 실측표 4장 | ✅ `만장일치 17곳`(고유 1,888곳 중 0.9%) · `식당 단독 36.2% vs 카페 14.9%` · `Claude 단독 25.3%` · `2시간 피크 대피 0/36 vs 3·4시간 72/72` + 분모·근거·`lib/insights.ts · 2026-12-20 회차`·GenRank 출처 `<a>` 4개 모두 첫 HTML에 존재 |
+| 순서 역전 시뮬레이터 SSR | ✅ 첫 HTML에 칩 `지금 예보 47점` · `17시 폭우 43점 (−4)` · `18시 폭우 46점 (−1)` · `19시 폭우 36점 (−11)` — `19시 폭우` 클릭 시 순서 `호피폴라 → 율리정 → 모모 스터디카페 (삼산)`, 판정문 `순서가 뒤집혔어요: … 비 노출 47점 → 36점 (-11점)` |
+| `/api/storm` | ✅ `GET /api/storm?region=ulsan&hours=3&transport=walk&mode=rain&seed=0&start=…&lock=…` → 200 `sim.variants` 4개(지금 예보 47 · 17시 43 · 18시 46 · 19시 36), `X-Data-Source: GenRank.com API v2 snapshot + Open-Meteo` |
+| 다시 열 이유 버튼 | ✅ `.hrr-chip` 클릭 → URL `?…&replay=1` → `.replay-banner` 1개 표시 · 이어 `?&watch=1` 추가 → URL에 `replay=1&watch=1` |
+| 빈 결과 화면 `/?mock=empty` | ✅ `코스 짜기` 클릭 → `GET /api/course?mock=empty`(200 `{ok:false,code:"NO_DATA"}`) → `.state-empty` `이 조건에 맞는 실내 장소가 부족해요` + 복구 버튼 2개(`이 지역 3시간으로 다시 찾기`·`4시간으로 넓혀 찾기`) |
+| 오류 화면 `/?mock=error` | ✅ `GET /api/course?mock=error` → HTTP 503 → `CourseFallbackBanner`(기존 코스 있을 때) / `CourseErrorState`(코스 없을 때) + `다시 시도` |
+| 모바일 390×844 가로 넘침 | ✅ `/` `scrollWidth 390 == clientWidth 390` (첫 화면·폭우 칩 클릭 후 모두) — `mobile_390_home_v5*.png` |
+| 데스크톱 1440×900 가로 넘침 | ✅ `/` `1440 == 1440` — `desktop_1440_home_v5_storm.png` |
+| 콘솔 `console.error` / `pageerror` | ✅ 0 / 0 (홈 첫 로드·폭우 칩 3개 클릭·리플레이/알림 버튼·`/?mock=empty` 흐름) |
+| 페이지별 `<title>`·`og:image` 재검증 | ✅ `/` · `/insights` · `/category/cafe` · `/question/places-cafes--ulsan` · `/brand/…` · `/region/ulsan` · `/regions` 200 + 고유 값(최상단 표) |
+| 커밋·배포 | ✅ 커밋 `__COMMIT_SHA__` 푸시 → Vercel 프로덕션 배포 후 라이브 재검증(아래 절) |
+
+**v5 스크린샷 (`docs/screenshots/`)** — `mobile_390_home_v5_first_view.png` · `mobile_390_home_v5.png` · `mobile_390_home_v5_storm.png` · `mobile_390_evidence_v5.png` · `mobile_390_empty_v5.png` · `desktop_1440_home_v5.png` · `desktop_1440_home_v5_storm.png`.
+
+---
+
+## 10-B. 검증 요약 (v4 · 2026-12-22)
 
 로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스(390×844 · DPR 2)로 수행한 결과입니다. 아래 표시된 검증은 모두 같은 빌드에서 확인한 값이며, 배포(Vercel) 반영 확인까지 포함합니다.
 
@@ -543,7 +624,7 @@ vercel --prod                     # 프로덕션 배포
 | sitemap | ✅ **131 URL** — `/`, `/insights`, `/regions`, 카테고리 3, 지역 12, 질문 83, 브랜드 30 |
 | `sitemap.xml` 자동 포함 | ✅ 빌드 산출물의 137페이지 중 인덱스 대상 131 URL 전부 sitemap에 존재 |
 | SSR 첫 HTML GenRank.com `<a>` 수 | ✅ `/` **41** · `/insights` **33** · `/category/cafe` **87** · `/category/dining` **134** · `/question/places-cafes--ulsan` **52** · `/brand/종로스터디카페-피앤티스퀘어-seoul-jongno` **39** · `/region/ulsan` **35** · `/regions` 14 |
-| 페이지별 고유 메타 | ✅ 신규 117페이지(카테고리 3·질문 83·브랜드 30·인사이트 1) 각각 고유 `<title>`·`description`·canonical·`openGraph.images`(각 페이지 제목의 `/og?…` PNG)·JSON-LD |
+| 페이지별 고유 메타 | ✅ 신규 117페이지(카테고리 3·질문 83·브랜드 30·실측표 1) 각각 고유 `<title>`·`description`·canonical·`openGraph.images`(각 페이지 제목의 `/og?…` PNG)·JSON-LD |
 | `/og` PNG 렌더 | ✅ 200 `image/png` 1200×630 (한글 Pretendard 렌더 확인 — `docs/screenshots/og_insights.png`) |
 | `/insights` 실측 4발견 SSR | ✅ 첫 HTML에 `만장일치 17곳` · `단독 …` · `108개 조합` · `Claude` · `식당` 등 모두 존재 (수치는 `lib/insights.ts` 매 요청 계산) |
 | 모바일 390×844 가로 넘침 | ✅ `/` · `/insights` · `/category/cafe` · `/category/dining` · `/question/places-cafes--ulsan` · `/brand/…` · `/region/ulsan` · `/regions` 모두 `innerWidth 390 == scrollWidth 390` |

@@ -53,7 +53,7 @@ export default function RegionsPage() {
           <div className="masthead-right">
             <span className="masthead-meta">AI 6곳 합의 × 비 노출 시뮬레이션</span>
             <Link className="masthead-link" href="/insights">
-              인사이트
+              우천 실측표
             </Link>
             <Link className="masthead-link" href="/">
               코스 짜기
@@ -258,7 +258,7 @@ export default function RegionsPage() {
             <p className="footer-links">
               <Link href="/">코스 짜기</Link>
               <span className="meta-dot">·</span>
-              <Link href="/insights">데이터 인사이트 4가지</Link>
+              <Link href="/insights">빗길 AI 실측표 4장</Link>
               <span className="meta-dot">·</span>
               <Link href="/category/cafe">카페</Link>
               <span className="meta-dot">·</span>

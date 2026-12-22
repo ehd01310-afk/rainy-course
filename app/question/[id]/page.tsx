@@ -257,7 +257,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ id: s
             <p className="dir-links">
               <Link href={`/category/${catSlug}`}>← {cat?.title ?? q.label} 합의 장소 전체</Link>
               <span className="meta-dot">·</span>
-              <Link href="/insights">전수 인사이트 4가지</Link>
+              <Link href="/insights">전수 실측표 4장</Link>
               <span className="meta-dot">·</span>
               <Link href={`/region/${q.regionSlug}`}>{q.regionShort} 비 오는 날 코스</Link>
             </p>

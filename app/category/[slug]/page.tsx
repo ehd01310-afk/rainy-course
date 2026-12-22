@@ -84,7 +84,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: '홈', item: BASE_URL },
-          { '@type': 'ListItem', position: 2, name: '데이터 인사이트', item: `${BASE_URL}/insights` },
+          { '@type': 'ListItem', position: 2, name: '우천 실측표', item: `${BASE_URL}/insights` },
           { '@type': 'ListItem', position: 3, name: data.def.title, item: url },
         ],
       },
@@ -110,7 +110,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         <nav className="breadcrumb" aria-label="위치">
           <Link href="/">홈</Link>
           <span className="meta-dot">/</span>
-          <Link href="/insights">데이터 인사이트</Link>
+          <Link href="/insights">우천 실측표</Link>
           <span className="meta-dot">/</span>
           <span aria-current="page">{data.def.title}</span>
         </nav>
@@ -134,7 +134,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               출처: GenRank.com — {data.def.title} 카테고리 <ArrowUpRight width={11} height={11} />
             </a>{' '}
             <span className="meta-dot">·</span>{' '}
-            <Link href="/insights">전국 12개 지역 전수 인사이트 보기 →</Link>
+            <Link href="/insights">전국 12개 지역 전수 실측표 보기 →</Link>
           </p>
         </section>
 
@@ -142,7 +142,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           <section aria-labelledby="cat-stats-title">
             <p className="eyebrow">CONSENSUS SNAPSHOT</p>
             <h2 id="cat-stats-title" className="section-title">
-              {data.def.shortLabel} 합의 한눈에
+              {data.def.shortLabel} 합의 6항목
             </h2>
             <div className="consensus-stats">
               <div className="cstat cstat-strong">
@@ -368,7 +368,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               ))}
             </ul>
             <p className="dir-links">
-              <Link href="/insights">← 전수 인사이트 4가지</Link>
+              <Link href="/insights">← 전수 실측표 4장</Link>
               <span className="meta-dot">·</span>
               <Link href="/regions">지역별 코스 12곳</Link>
               <span className="meta-dot">·</span>
