@@ -1,8 +1,10 @@
-import type { ConsensusGap, ConsensusPlaceRef } from '@/lib/types';
+import type { ConsensusGap, ConsensusPlaceRef, NationalConsensus } from '@/lib/types';
 import { ArrowUpRight } from './icons';
 
 interface Props {
   consensus: ConsensusGap;
+  /** 전국 12개 지역 실측 — 홈에서는 합의 격차 섹션 첫 줄에 전국 헤드라인을 함께 보여 준다 */
+  national?: NationalConsensus;
 }
 
 function rankText(p: ConsensusPlaceRef): string {
@@ -13,13 +15,31 @@ function modelsText(p: ConsensusPlaceRef): string {
   return p.capModels !== p.models ? `${p.capModels}곳(원자료 ${p.models})` : `${p.capModels}곳`;
 }
 
-export default function ConsensusPanel({ consensus: c }: Props) {
+export default function ConsensusPanel({ consensus: c, national }: Props) {
   const { all } = c;
   const windowText =
     c.dataWindow.from && c.dataWindow.to ? `${c.dataWindow.from}~${c.dataWindow.to} · 최근 ${c.dataWindow.weeks}주` : `최근 ${c.dataWindow.weeks}주`;
+  const nCafe = national?.categories.find((row) => row.kind === 'cafe');
+  const nDining = national?.categories.find((row) => row.kind === 'dining');
 
   return (
     <section className="consensus" id="consensus" aria-labelledby="consensus-title">
+      {national && (
+        <p className="consensus-national">
+          <strong>
+            전국 {national.regionCount}개 지역 {national.all.total.toLocaleString('ko-KR')}곳 실측:
+          </strong>{' '}
+          AI {national.totalModels}곳 중 {national.strongThreshold}곳 이상 공통 추천 <strong>{national.all.strongPct.toFixed(1)}%({national.all.strong}곳)</strong> vs 단독 추천{' '}
+          <strong>{national.all.soloPct.toFixed(1)}%({national.all.solo}곳)</strong>
+          {nCafe && nDining && (
+            <>
+              {' '}
+              — 식당 평균 {nDining.avgModels.toFixed(1)}곳 · 카페 평균 {nCafe.avgModels.toFixed(1)}곳
+            </>
+          )}{' '}
+          <span className="meta-dot">·</span> {national.editionLabel} <span className="meta-dot">·</span> 출처: GenRank.com
+        </p>
+      )}
       <header className="consensus-head">
         <p className="eyebrow">
           AI CONSENSUS GAP <span className="meta-dot">·</span> {c.shortName}

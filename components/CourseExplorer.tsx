@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CoursePayload,
   LiveSummary,
+  NationalConsensus,
   RecentCourse,
   RegionLite,
   SavedCourse,
@@ -25,6 +26,8 @@ interface Props {
   regions: RegionLite[];
   initial: CoursePayload | null;
   initialLive: LiveSummary | null;
+  /** 전국 12개 지역 실측 합의 격차 — app/page.tsx(SSR)에서 계산해 넘긴다 */
+  national: NationalConsensus;
 }
 
 type BusyKind = 'plan' | 'replan' | 'variant' | 'swap' | 'alt' | 'live' | 'rain' | 'load' | 'recover';
@@ -184,7 +187,7 @@ function deltaWord(delta: number): string {
   return delta > 0 ? `${delta}점 높음` : `${-delta}점 낮음`;
 }
 
-export default function CourseExplorer({ regions, initial, initialLive }: Props) {
+export default function CourseExplorer({ regions, initial, initialLive, national }: Props) {
   const [draft, setDraft] = useState<Draft>(() => ({
     region: initial?.params.region ?? 'ulsan',
     hours: initial?.params.hours ?? 3,
@@ -747,6 +750,9 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
 
   const meta = course?.meta;
   const liveMatches = live && live.region === draft.region ? live : null;
+  // 전국 실측 헤드라인 수치 (하드코딩 없이 스냅샷에서 매 요청 계산)
+  const nationalCafe = national.categories.find((c) => c.kind === 'cafe');
+  const nationalDining = national.categories.find((c) => c.kind === 'dining');
 
   // 재방문 비교: 지금과 다른 최근 본 코스 1건 + 저장한 코스 1건
   const curSig = useMemo(() => (course ? courseSignature(course) : null), [course]);
@@ -800,6 +806,31 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           <strong>이럴 때 씁니다 —</strong> 토요일 오후 2시, 갑자기 비가 온다는 예보를 본 20~30대 직장인·커플이 앞으로 3시간 동안
           광고 없는 실내 세 곳을 급히 찾을 때. 지역과 남은 시간만 고르면 끝납니다.
         </p>
+        <section className="hero-finding" id="data-finding" aria-labelledby="data-finding-title">
+          <p className="eyebrow">
+            DATA FINDING <span className="meta-dot">·</span> 전국 {national.regionCount}개 지역 실측
+          </p>
+          <p className="hero-finding-line" id="data-finding-title">
+            {`전국 ${national.regionCount}개 지역 ${national.all.total.toLocaleString('ko-KR')}곳 중 AI ${national.totalModels}곳 중 ${national.strongThreshold}곳 이상이 공통 추천한 곳은 단 `}
+            <strong>{`${national.all.strongPct.toFixed(1)}%(${national.all.strong}곳)`}</strong>
+            {`뿐 — 3곳 중 1곳(`}
+            <strong>{`${national.all.soloPct.toFixed(1)}%(${national.all.solo}곳)`}</strong>
+            {`)은 AI 단 1곳만 단독 추천했습니다.`}
+            {nationalDining && nationalCafe
+              ? ` 특히 식당(평균 ${nationalDining.avgModels.toFixed(1)}곳)은 카페(평균 ${nationalCafe.avgModels.toFixed(1)}곳)보다 AI 편차가 훨씬 큽니다.`
+              : ''}
+          </p>
+          <p className="hero-finding-src">
+            {national.editionLabel} <span className="meta-dot">·</span> 최근 {national.dataWindow.weeks}주 {national.dataWindow.from}~
+            {national.dataWindow.to} <span className="meta-dot">·</span> 질문 {national.questionCount}개 <span className="meta-dot">·</span>{' '}
+            출처:{' '}
+            <a href={national.sourceUrl} target="_blank" rel="noopener noreferrer">
+              GenRank.com
+            </a>{' '}
+            API v2 <span className="meta-dot">·</span>{' '}
+            <a href="#consensus">합의 격차 분석</a>
+          </p>
+        </section>
         <div className="hero-weather" aria-live="polite">
           <CloudRain width={16} height={16} />
           {liveMatches ? (
@@ -942,6 +973,7 @@ export default function CourseExplorer({ regions, initial, initialLive }: Props)
           ) : course ? (
             <ResultPanel
               course={course}
+              national={national}
               busy={busy}
               notice={notice}
               copied={copied}

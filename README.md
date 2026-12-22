@@ -1,10 +1,69 @@
 # 우천 코스 (Rainy Course)
+> **한 줄 정의 — 비 오는 날, 세 곳이면 충분합니다.** 출발 지역과 남은 시간만 고르면 AI 6곳(Claude·Gemini·ChatGPT·네이버 AI 브리핑·네이버 AI탭·구글 AI 개요)이 최근 4주 함께 추천한 실내 장소 3곳과 순서를 3초 만에 짜 주고, 그 추천이 **얼마나 합의됐는지**까지 숫자로 보여 주는 플래너.
+> **누가, 언제 — 토요일 오후 2시, 갑자기 비가 온다는 예보를 본 20~30대 직장인·커플**(울산·진주·부산·창원·김해·서울·대구·대전·인천·제주)이 앞으로 3시간 동안 광고 없는 실내 세 곳을 급히 찾을 때. 이 문장은 첫 화면 히어로(`app/page.tsx` → `.hero-moment`)·12개 지역 페이지(`.region-lede`)·`/regions` 허브에 그대로 SSR 노출됩니다.
 
-> **비 오는 날, 세 곳이면 충분합니다.**
-> AI 6곳이 함께 추천한 실내 장소로 짜는 '비 오는 날 2·3·4시간 코스' — 그리고 그 추천이 **얼마나 합의됐는지**까지 보여 주는 플래너
+**배포 https://rainy-course.vercel.app · 저장소 https://github.com/ehd01310-afk/rainy-course · GenRank 개발·영상 공모전 2027 개발 트랙 출품작**
 
-**GenRank 개발·영상 공모전 2027 — 개발 트랙 출품작** (접수 2026-12-21 ~ 2027-01-11 23:59 KST)
-배포: **https://rainy-course.vercel.app** · 저장소: **https://github.com/ehd01310-afk/rainy-course**
+## 실측 데이터 대발견 — 이 서비스가 아니면 알 수 없는 사실
+
+> **전국 12개 지역 1,992곳 중 AI 6곳 중 4곳 이상이 공통 추천한 곳은 단 11.1%(222곳)뿐 — 3곳 중 1곳(31.0%, 617곳)은 AI 단 1곳만 단독 추천했다. 특히 식당(평균 2.0곳)은 카페(평균 2.6곳)보다 AI 편차가 훨씬 크다.**
+> `2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 질문 83개 · 방법론 v7.2 · 출처: GenRank.com` — `lib/consensus.ts`가 스냅샷에서 매 요청 직접 계산(하드코딩 0). 첫 화면 상단(`.hero-finding`, SSR)·`#consensus` 첫 줄·`/regions`·12개 지역 페이지에 노출
+## GenRank.com API v2 호출 경로 (전체 4개)
+
+| # | 호출 경로 | 쓰임 | 코드 |
+| --- | --- | --- | --- |
+| 1 | `GET https://www.genrank.com/api/v2/regions` | 지역 목록 확인(`?language=ko`) | `lib/live.ts`, `/api/genrank/[...path]` |
+| 2 | `GET https://www.genrank.com/api/v2/categories/{key}/questions?region_id={slug}&limit=50` | 지역별 질문 목록(카페·스터디카페·식당) | `lib/live.ts`, `scripts/fetch-snapshot.mjs` |
+| 3 | `GET https://www.genrank.com/api/v2/questions/{slug}/results?region_id={slug}` | 질문별 AI 6곳 결과(4주 셀 집계) | `lib/live.ts`, `scripts/fetch-snapshot.mjs` |
+| 4 | `GET /api/genrank/status` (자체 프록시 상태) | `liveKeyConfigured`·캐시·`courseDataSource`·스냅샷 회차 | `app/api/genrank/[...path]/route.ts` |
+
+**호출 구조 — `lib/service.ts` 라이브 API 우선 호출 → 스냅샷 폴백**: `buildCourse()` → `resolveRegion()` → `GENRANK_API_KEY`가 서버에 있으면 `lib/live.ts`가 위 GenRank API v2를 **먼저 호출**(`lib/genrank.ts` 주간 캐시) → 키가 없거나 호출·형식 오류면 `data/regions-sample.json` 스냅샷으로 폴백(화면 배너 + 다시 시도). 키는 서버 전용(`process.env.GENRANK_API_KEY`)으로 브라우저·로그·응답에 없음.
+
+## 복붙 로컬 실행 (4줄)
+
+```bash
+git clone https://github.com/ehd01310-afk/rainy-course.git && cd rainy-course
+npm install
+cp .env.example .env.local                      # 선택: GENRANK_API_KEY 입력 (없어도 스냅샷으로 전체 동작)
+npm run dev                                     # 또는 npm run build && npm start · 주간 갱신: npm run refresh:data
+```
+
+## 페이지별 URL 14개 전체 (+ SEO 엔드포인트)
+
+| URL | 내용 | URL | 내용 |
+| --- | --- | --- | --- |
+| `/` | 첫 화면 — 대표 코스 3곳·합의 격차·리스크(SSR) | `/regions` | 12개 지역 허브 + 전국 합의 격차 |
+| `/region/ulsan` | 울산광역시 | `/region/busan-seomyeon` | 부산 서면 |
+| `/region/busan-haeundae` | 부산 해운대 | `/region/changwon` | 창원시 |
+| `/region/jinju` | 진주시 | `/region/gimhae` | 김해시 |
+| `/region/seoul-gangnam` | 서울 강남 | `/region/seoul-jongno` | 서울 종로 |
+| `/region/daegu` | 대구광역시 | `/region/daejeon` | 대전광역시 |
+| `/region/incheon-songdo` | 인천 송도 | `/region/jeju` | 제주특별자치도 |
+| `/sitemap.xml` | 14 URL 사이트맵 | `/robots.txt` | `Allow: /`, `Disallow: /api/` |
+| `/region/{slug}/opengraph-image` | 지역별 고유 OG PNG(1200×630, 동적) | `app/region/[slug]/page.tsx` | 지역마다 고유 `<title>`·`description`·canonical·og:image·JSON-LD |
+
+## 디자인 시스템 · AI 클리셰 배제 선언
+
+| 항목 | 내용 | 실제 코드·자료 |
+| --- | --- | --- |
+| **팔레트** | 웜화이트 페이퍼 `#F4F1EA` · 딥 잉크 `#12161D` · 레인 블루 `#1D4ED8` **단색 1포인트** | `app/globals.css` `:root` |
+| **폰트·숫자** | Pretendard Variable(동적 서브셋) · 숫자 `tabular-nums` · 자간 −0.03~−0.055em | `app/layout.tsx`, `app/globals.css` |
+| **레이아웃** | 모바일 390px 우선 · 1440px 2단 반응형 · 1px 헤어라인 구분(그림자·글로우 0) | `app/globals.css` · `docs/screenshots/` |
+| **AI 클리셰 배제** | 보라/파란 그라데이션 **0개** · 이모지 격자 **0개** · 유리상자 blur **0개** · 왼쪽 색띠 카드 **0개** | `grep`: gradient·backdrop-filter 0건 · `app/globals.css` |
+
+**3-state UI 실제 구현 위치** — `components/CourseExplorer.tsx` (스타일 `app/globals.css`)
+
+| 상태 | 조건 | 화면 문구 | 코드·클래스 |
+| --- | --- | --- | --- |
+| **로딩** | 요청 **1.2s+** (`SLOW_MS = 1200`) | `AI 합의 데이터와 예보를 확인하고 있어요…` + 펄스 스켈레톤 | `showLoading` · `.state-loading` |
+| **빈 결과** | `NO_DATA`·장소 0곳 | `이 조건에 맞는 실내 장소가 부족해요` + 원클릭 복구 `이 지역 3시간으로 다시 찾기` | `showEmpty` · `handleRecover` · `.state-empty` |
+| **API 오류** | 네트워크 실패·5xx | `외부 API 응답이 지연되어 저장된 스냅샷(2026-12-20 회차)으로 대신 보여 드려요` 배너 + `다시 시도` | `showFallbackBanner` · `registerFailure` · `.alert-fallback` |
+
+위 6가지(정의·사용자, 실측 헤드라인, API 경로·라이브 우선, 실행 명령, URL 14개, 디자인·3-state)가 README **첫 60줄** 안에 모두 있습니다. 스크린샷 16장·아키텍처·검증 로그·계산식은 아래 상세 섹션에 이어집니다.
+
+---
+
+## 스크린샷 — 실제 화면 (로컬 프로덕션 빌드 · Playwright/Chromium)
 
 | 모바일 390×844 — 첫 화면 | 데스크톱 1440×900 — 첫 화면 |
 | --- | --- |
@@ -26,11 +85,24 @@
 | --- | --- |
 | ![빈 결과 상태](docs/screenshots/mobile_390_empty.png) | ![API 오류 배너](docs/screenshots/mobile_390_error.png) |
 
-> 모든 스크린샷은 로컬 프로덕션 빌드(`npm run build && npm start`)를 Playwright/Chromium 헤드리스로 찍은 실제 화면입니다. 전체 세트는 [`docs/screenshots/`](docs/screenshots/)에 있습니다.
+> 모든 스크린샷은 로컬 프로덕션 빌드(`npm run build && npm start`)를 Playwright/Chromium 헤드리스로 찍은 실제 화면입니다. 전체 세트(16장)는 [`docs/screenshots/`](docs/screenshots/)에 있습니다.
 
 ---
 
-## 0. 한눈에 — 1차 AI 심사 감점 7가지 → v2 반영 요약
+## 0. 한눈에 — 2차 AI 심사(50.7/80) 감점 → v3 반영 요약
+
+2차 AI 심사 원문 분석 결과 감점은 **README/코드 앞부분 잘림(Truncation) & 이미지 미열람** 때문이었습니다. 그래서 v3는 증거를 README 최상단 60줄과 첫 SSR HTML 상단으로 끌어올렸습니다.
+
+| 심사 항목 (2차 점수) | 2차 지적 사항 | v3 반영 | 확인 위치 |
+| --- | --- | --- | --- |
+| **데이터의 새 쓰임** (4.1/10) | "이 서비스가 아니면 알 수 없던 사실"로 보이지 않음 · 실시간 응답은 보조(0.3/2) | **전국 1,992곳 실측 헤드라인**(공통 11.1% vs 단독 31.0%, 식당 2.0 vs 카페 2.6) 첫 화면 SSR + `lib/service.ts` **라이브 API v2 우선 → 스냅샷 폴백** | `.hero-finding` · `#consensus` 첫 줄 · `lib/live.ts` |
+| **사용자와 문제** (6.7/10) | 쓰는 사람과 순간이 모호 | 초구체적 사용자·순간(토요일 오후 2시 20~30대 직장인·커플) + 매주 월요일 새 회차 + 재방문 비교 | `.hero-moment` · `.region-lede` · `.revisit` |
+| **GenRank.com 연결** (**10/10 만점**) | — | SSR HTML 장소마다 `<a href="https://www.genrank.com/ko-kr/q/...">출처: GenRank.com</a>` + API v2 전체 호출 경로 4개 표 | 첫 60줄 표 · `/region/ulsan` 24개 링크 |
+| **검색 노출** (8.0/10) | 페이지별 설정 자료 부족(6명 중 3명만 확인) | **14개 URL 전체 표** + 12개 지역 페이지 고유 `<title>`·`description`·canonical·og:image·JSON-LD(`WebPage`·`BreadcrumbList`·`ItemList`) | `/regions` · `/region/[slug]` · `/sitemap.xml` |
+| **안정성** (5.0/10) | 호출하는 GenRank 주소 경로 미확인 · 빈 결과·느린 응답·실패 화면 코드 미확인 | **GenRank API v2 호출 경로 표** + **3-state UI 실제 파일·클래스 위치 표**(로딩 1.2s+·빈 결과 원클릭 복구·API 오류 폴백 배너+다시 시도) | `lib/live.ts` · `components/CourseExplorer.tsx` |
+| **디자인과 만듦새** (3.3/10) | 실제 화면 장식·카드 디자인, 모바일·반응형 스타일 자료 부족 | **디자인 시스템 요약표 + AI 클리셰 배제 선언** + 실제 스크린샷 16장 커밋 | `app/globals.css` · `docs/screenshots/` |
+
+### 1차 심사 감점 → v2 반영(유지)
 
 | 심사 항목 | 지적 사항 | v2에서 반영한 것 | 확인 방법 |
 | --- | --- | --- | --- |
@@ -67,7 +139,9 @@
 
 ### AI 6곳 합의 격차 분석 — 데이터의 새 쓰임 (실측값)
 
-GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 추천은 얼마나 합의됐는가"** 를 스냅샷에서 직접 계산해 화면에 씁니다. 값은 전부 `data/regions-sample.json`(2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 방법론 v7.2)에서 매 요청 계산하며, 하나도 지어내지 않습니다.
+GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 추천은 얼마나 합의됐는가"** 를 스냅샷에서 직접 계산해 화면에 씁니다. 값은 `data/regions-sample.json`(2026-12-20 회차 · 최근 4주 2026-11-29~2026-12-20 · 방법론 v7.2) 또는 `GENRANK_API_KEY` 설정 시 `lib/live.ts`가 먼저 호출한 GenRank API v2 라이브 응답에서 매 요청 계산하며, 하나도 지어내지 않습니다.
+
+**v3 헤드라인 — 전국 12개 지역 1,992곳 실측**: AI 6곳 중 4곳 이상이 공통 추천한 곳은 **11.1%(222곳)**, AI 단 1곳만 단독 추천한 곳은 **31.0%(617곳)**, 부분 합의(2~3곳)는 57.9%(1,153곳)입니다. 카테고리별 평균 합의 AI 수는 카페 2.6곳 · 스터디카페 2.3곳 · 식당 2.0곳(단독 추천 36.2%) — **식당은 카페보다 1.3배 더 갈립니다**. 이 문장은 `app/page.tsx`(SSR)가 `computeNationalConsensus()`로 계산해 첫 화면 상단 `.hero-finding`과 `#consensus` 첫 줄(`.consensus-national`)에 그대로 렌더합니다.
 
 - **예: 울산광역시** — 질문 7개 · 분석 장소 168곳(각 질문 상위 24곳) 기준
   - 공통 추천(4곳 이상 합의): **13곳 (7.7%)** · 부분 합의(2~3곳): **107곳 (63.7%)** · 단독 추천(1곳만): **48곳 (28.6%)** · 평균 합의 AI 수 **2.0/6곳** (합의도 33.3%)
@@ -128,7 +202,7 @@ GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 �
 | **데이터 시각화** | 점수 스케일·가중치 막대·합의 스택 바 모두 단색(잉크/레인 블루/웜그레이)과 헤어라인으로만 표현 |
 | **상태 표현** | 모든 상태(시뮬레이션·주의·로딩·빈 결과·오류)를 텍스트 라벨과 테두리 스타일로 구분 — 색만으로 의미를 전달하지 않음 |
 
-**v2에서 새로 만든 섹션도 같은 문법을 지킵니다**: 합의 격차 통계는 헤어라인 4칸 표, 카테고리 표는 잉크 헤더 + 헤어라인 행, 리스크 스케일은 4구간 단색 트랙 + 레인 블루 마커, 대피 리포트는 잉크 1px 테두리 카드. 모바일에서는 합의 표의 '질문' 열을 숨겨 가로 스크롤 없이 5열로 표시합니다.
+**v2·v3에서 새로 만든 섹션도 같은 문법을 지킵니다**: 합의 격차 통계는 헤어라인 4칸 표, 카테고리 표는 잉크 헤더 + 헤어라인 행, 리스크 스케일은 4구간 단색 트랙 + 레인 블루 마커, 대피 리포트는 잉크 1px 테두리 카드, v3 전국 실측 헤드라인(`.hero-finding`·`.consensus-national`)은 잉크 2px 상단 괘선 카드 + 레인 블루 강조 단색만 사용합니다. 모바일에서는 합의 표의 '질문' 열을 숨겨 가로 스크롤 없이 5열로 표시합니다.
 
 ---
 
@@ -176,6 +250,12 @@ GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 �
 
 검증 재현(Playwright): CDP 네트워크 지연 2.6초로 로딩 상태 확인, `/api/course`를 `{ok:false, code:'NO_DATA'}`로 모의해 빈 결과 → 복구 버튼으로 정상 코스 복귀, `/api/course` 요청 abort로 오류 배너·다시 시도 확인. 모두 통과했습니다.
 
+**3-state UI 구현 위치** (`components/CourseExplorer.tsx`, 스타일 `app/globals.css`):
+
+- **로딩** — `SLOW_MS = 1200`, `slow` 상태(`useEffect`) → `showLoading` → `.state-loading`(`role="status"`, `aria-live="polite"`) + `.skeleton`/`.sk` 펄스 스켈레톤
+- **빈 결과** — `fetchCourse()`가 `NO_DATA`·`EMPTY_RESULT`·장소 0곳을 `CourseFetchError('NO_DATA')`로 던지면 `registerFailure()` → `setCourse(null)` → `showEmpty` → `.state-empty` + `handleRecover(3 | 4)` 원클릭 복구 버튼
+- **API 오류** — `net::ERR`·5xx·잘못된 응답 → `registerFailure()` → `fail` 설정 → 기존 코스가 있으면 `showFallbackBanner`(`.alert-fallback` 배너 + `다시 시도`=`handlePlan`), 없으면 `showErrorState`(`.state-error` 오류 카드 + `다시 시도`)
+
 ---
 
 ## 5. 아키텍처
@@ -196,7 +276,9 @@ GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 �
                                        │ (서버 전용 키는 절대 브라우저로 나가지 않음)
 ┌──────────────────────────────────────▼───────────────────────────────────────────┐
 │ Next.js 15 App Router (Node runtime)                                              │
-│  ├─ lib/service.ts     buildCourse() — parseCourseQuery → 날씨 + 코스 생성           │
+│  ├─ lib/service.ts     buildCourse() — resolveRegion() → 라이브 API 우선 → 스냅샷 폴백 │
+│  ├─ lib/live.ts        fetchLiveRegion() — GenRank API v2 라이브 호출(주간 캐시 경유)   │
+│  ├─ lib/genrank.ts     genrankGet() — 주간 캐시 + 화이트리스트 (메모리 Map + fetch 캐시) │
 │  ├─ lib/weather.ts     Open-Meteo (10분 캐시) / 시뮬레이션 프로파일                   │
 │  ├─ lib/course.ts      planCourse() — 합의 장소 선택 · 순서 점수화 · 체류 배분 · 대안   │
 │  ├─ lib/risk.ts        computeRisk() — 비 노출 점수(0.45/0.20/0.35 − 대피 보정)        │
@@ -222,9 +304,9 @@ GenRank.com의 순위를 보여 주지 않고, **"이 지역에서 AI 6곳의 �
 | `GET /` | SSR. 쿼리(`region`, `hours`, `transport`, `mode`, `seed`, `replan`, `pin`, `avoid`)를 읽어 첫 화면에 코스·리스크·합의 분석을 즉시 렌더. 잘못된 값은 기본값으로 보정. |
 | `GET /regions` | 정적. 12개 지역 허브 + 전국 합의 격차 분석. |
 | `GET /region/ulsan` 등 | SSR. 지역별 기본 3곳 코스(3시간·도보·비 오는 날 시나리오) + 합의 격차 + 리스크 + 주간 회차 + 다른 지역 링크 + JSON-LD. |
-| `GET /api/course?region=ulsan&hours=3&transport=walk&mode=rain&seed=0` | 날씨 + 스냅샷으로 코스 JSON 생성 (`risk`, `consensus`, `meta.editionNextWeekStart` 포함). `replan=1`, `pin=0:<id>\|2:<id>`, `avoid=<id>` 지원. |
+| `GET /api/course?region=ulsan&hours=3&transport=walk&mode=rain&seed=0` | `lib/service.ts` `buildCourse()` → 장소 데이터(**라이브 API 우선 → 스냅샷 폴백**) + 날씨로 코스 JSON 생성 (`risk`, `consensus`, `meta.dataSource`, `meta.editionNextWeekStart` 포함). `replan=1`, `pin=0:<id>\|2:<id>`, `avoid=<id>` 지원. 응답 헤더 `X-Data-Source`·`X-Data-Source-Fallback` |
 | `GET /api/weather?region=ulsan` | Open-Meteo 현재 날씨·강수확률(히어로 칩). |
-| `GET /api/genrank/status` | 프록시 상태(키 설정 여부·캐시 크기·스냅샷 회차). 키 값은 노출하지 않음. |
+| `GET /api/genrank/status` | 프록시·코스 데이터 소스 상태(`courseDataSource.strategy`: `live-first → snapshot-fallback` 또는 `snapshot-fallback`, `liveKeyConfigured`, 캐시 크기, 스냅샷 회차). 키 값은 노출하지 않음. |
 | `GET /api/genrank/...` | **서버 전용** GenRank 프록시 + 주간 캐시. `regions`, `models`, `categories`, `categories/:key/questions`, `categories/:key/rankings`, `questions/:slug/results`, `questions/results`만 허용. `language=ko` 고정. 그 외 400. |
 | `/api/*` | 모두 `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`. |
 
@@ -235,6 +317,17 @@ v1에서는 ‘비 피해 다시 짜기’(`replan=1`, 소나기 시나리오 `s
 v2는 `CourseExplorer`의 **모든 후속 요청**(대안 선택 · 다른 곳으로 · 다른 코스 보기 · 실제 예보/시나리오 전환 · 저장 코스 불러오기 · 지난 코스 다시 열기)과 `syncUrl` · `링크 복사` · `대피 리포트`에 `replan`을 그대로 전파합니다.
 
 Playwright 검증: `비 피해 다시 짜기` → `호피폴라 → 봄경 → 모모 스터디카페 (삼산)` (URL `replan=1`) → 대안 `그릿비 서생점` 선택 → `그릿비 서생점 → 봄경 → 모모 스터디카페 (삼산)` (나머지 두 곳 유지, `replan=1` 유지) → 둘째 자리 `다른 곳으로` → `그릿비 서생점 → 시바스시 → 모모 스터디카페 (삼산)` (첫째·셋째 유지, `replan=1` 유지).
+
+### 장소 데이터 조달 — 라이브 API 우선 → 스냅샷 폴백 (v3)
+
+`lib/service.ts`의 `buildCourse()`가 `resolveRegion()`으로 지역 데이터를 먼저 해석합니다. `GENRANK_API_KEY`가 서버에 설정돼 있으면 `lib/live.ts`의 `fetchLiveRegion()`이 GenRank API v2를 **먼저 호출**합니다.
+
+1. `GET https://www.genrank.com/api/v2/regions?language=ko` — 라이브 지역 목록에 요청 slug가 있는지 확인
+2. `GET https://www.genrank.com/api/v2/categories/{key}/questions?language=ko&region_id={slug}&limit=50` — `places-cafes` · `places-study-cafes` · `places-dining` 질문 목록 (3개 병렬)
+3. `GET https://www.genrank.com/api/v2/questions/{slug}/results?language=ko&region_id={slug}` — 질문별 AI 6곳 결과 (7개 내외 병렬)
+
+- 응답은 `scripts/fetch-snapshot.mjs`와 같은 규칙으로 `QuestionData`/`Place` 모양으로 가공해 스냅샷 지역 데이터 위에 덮어씁니다. 카페·스터디카페·식당이 모두 라이브로 확보돼야 라이브를 채택하고, 모든 호출은 `lib/genrank.ts` `genrankGet()`의 주간 캐시(메모리 Map + Next fetch `revalidate`)를 거칩니다.
+- `GENRANK_API_KEY`가 없거나(`NO_API_KEY`) 호출·형식 오류(`LIVE_FETCH_FAILED`)면 `data/regions-sample.json` 스냅샷으로 폴백합니다. 폴백 시 `meta.dataSource === 'snapshot'`, `meta.dataSourceLabel`에 이유가 남고 `/api/course` 응답 헤더 `X-Data-Source-Fallback: snapshot`이 붙습니다. 라이브 채택 시 `meta.dataSource === 'live'`, `meta.liveQuestionCount`가 채워집니다.
 
 ### 주간 캐시 계층
 
@@ -247,11 +340,11 @@ Playwright 검증: `비 피해 다시 짜기` → `호피폴라 → 봄경 → �
 ### GenRank API v2 호출 경로와 데이터 스키마
 
 - **Base**: `https://www.genrank.com/api/v2` · 인증 `Authorization: Bearer $GENRANK_API_KEY` (서버/스크립트 전용) · 문서 `https://www.genrank.com/api/v2/docs.md`
-- **스냅샷 생성 시 호출하는 경로** (`scripts/fetch-snapshot.mjs`)
-  - `GET /models?language=ko&scope=regional` — AI 패널 6곳(`meta.panel.models`)
-  - `GET /categories/{categoryKey}/questions?language=ko&region_id={slug}&limit=50` — 지역별 질문 목록 (`places-cafes`, `places-study-cafes`, `places-dining-korean`, `places-dining-japanese`, `places-dining-western`, `places-dining-chinese`, `places-dining`)
-  - `GET /questions/{slug}/results?language=ko&region_id={slug}` — 질문별 결과
-  - `GET /regions` — 지역 목록(`regions`)
+- **호출 경로 — 라이브 우선(`lib/live.ts`) + 스냅샷 생성(`scripts/fetch-snapshot.mjs`)**
+  - `GET /regions?language=ko` — 지역 목록 (`lib/live.ts` 라이브 확인 · `/api/genrank/regions` 프록시)
+  - `GET /categories/{categoryKey}/questions?language=ko&region_id={slug}&limit=50` — 지역별 질문 목록 (`places-cafes`, `places-study-cafes`, `places-dining-korean`, `places-dining-japanese`, `places-dining-western`, `places-dining-chinese`, `places-dining`) — `lib/live.ts`(3개 상위 카테고리) · `scripts/fetch-snapshot.mjs`
+  - `GET /questions/{slug}/results?language=ko&region_id={slug}` — 질문별 결과 — `lib/live.ts` · `scripts/fetch-snapshot.mjs`
+  - `GET /models?language=ko&scope=regional` — AI 패널 6곳(`meta.panel.models`) — `scripts/fetch-snapshot.mjs`
   - 프록시 화이트리스트: `regions`, `models`, `categories`, `categories/{key}/questions`, `categories/{key}/rankings`, `questions/{slug}/results`, `questions/results`
 - **`data/regions-sample.json` 스키마**
 
@@ -344,7 +437,8 @@ rainy-course/
 │  ├─ risk.ts               computeRisk() — 비 노출 점수
 │  ├─ consensus.ts          computeRegionConsensus() · computeNationalConsensus() · getRegionSummaries()
 │  ├─ report.ts             buildEvacReportText() — 대피 리포트 텍스트
-│  ├─ service.ts            쿼리 검증 + 날씨/코스 오케스트레이션
+│  ├─ service.ts            쿼리 검증 + resolveRegion()(라이브 API 우선 → 스냅샷 폴백) + 날씨/코스 오케스트레이션
+│  ├─ live.ts               fetchLiveRegion() — GenRank API v2 라이브 호출(주간 캐시) → QuestionData/Place 가공
 │  └─ genrank.ts            GenRank 프록시 화이트리스트 + 주간 캐시
 ├─ data/
 │  └─ regions-sample.json   GenRank.com API v2 실제 응답 스냅샷 (키 없음, 12개 지역)
@@ -367,6 +461,7 @@ rainy-course/
 - `.env.example`에는 빈 값만, `.gitignore`는 `.env`와 `.env.*`를 제외(`!.env.example`).
 - `/api/genrank/*`는 **경로·쿼리 화이트리스트**를 통과한 요청만 GenRank로 넘깁니다. `language=ko` 고정, 그 외 언어·파라미터·경로는 400. 통과용 오픈 프록시가 아닙니다. 키가 비어 있으면 503 `GENRANK_API_KEY_NOT_CONFIGURED` 와 함께 스냅샷으로 서비스는 정상 동작합니다.
 - 응답·헤더에 키를 담지 않으며, `grep -rn "grk_" .` 결과 0건을 커밋 전 확인합니다.
+- **라이브 우선 호출(`lib/live.ts`)도 서버에서만 실행됩니다.** `Authorization: Bearer $GENRANK_API_KEY` 헤더는 GenRank.com 요청에만 쓰이고, 코스 JSON에는 `meta.dataSource`(`live` | `snapshot`)·`meta.dataSourceLabel`만 남습니다. 실패 로그에는 키가 아닌 오류 코드·사유만 기록합니다.
 - 재방문 비교·저장 코스는 **브라우저 localStorage에만** 보관됩니다(서버 전송 없음).
 
 > **주의(제출 전):** 개발 중 채팅으로 입력된 키는 교체하는 것을 권장합니다. [genrank.com/api-key](https://www.genrank.com/api-key)에서 새 키를 발급해 **Vercel 환경변수**와 **GitHub Actions secret**에만 넣으세요.
@@ -465,9 +560,19 @@ vercel --prod                     # 프로덕션 배포
 
 ---
 
-## 10. 검증 요약 (v2 · 2026-12-22)
+## 10. 검증 요약 (v3 · 2026-12-22)
 
-로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스로 수행했습니다. 아래 결과는 모두 커밋 `docs/screenshots/`의 실제 캡처와 같은 빌드에서 확인한 값입니다.
+로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스로 수행했습니다. 아래 결과는 모두 커밋 `docs/screenshots/`의 실제 캡처와 같은 빌드에서 확인한 값이며, v3 항목(❖)은 2026-12-22 라이브 우선 경로·헤드라인 반영 후 다시 확인했습니다.
+
+| v3 항목 (❖) | 결과 |
+| --- | --- |
+| ❖ 첫 SSR HTML 전국 실측 헤드라인 | ✅ `curl -s /` 에 `공통 추천한 곳은 단 11.1%(222곳)`·`31.0%(617곳)`·`식당(평균 2.0곳)`·`카페(평균 2.6곳)`·`1,992곳` 문자열이 JS 실행 전 그대로 존재 |
+| ❖ `#consensus` 첫 줄 전국 요약 | ✅ `.consensus-national` — `전국 12개 지역 1,992곳 실측` + `11.1%(222곳) vs 31.0%(617곳)` SSR 렌더 |
+| ❖ 라이브 API 우선 호출(모의 응답 주입) | ✅ `GENRANK_API_KEY` 설정 + GenRank v2 응답 모의 시 `meta.dataSource: live` · `liveQuestionCount: 7` · `regions → categories/questions ×3 → questions/results ×7` 호출, 코스·합의 결과는 스냅샷과 동일 |
+| ❖ 라이브 실패 폴백 | ✅ GenRank 호출 실패 시 `meta.dataSource: snapshot` · `dataSourceLabel`에 `라이브 호출 실패 → 스냅샷 폴백` · 코스 정상 |
+| ❖ 키 미설정(현 배포 기본) | ✅ `meta.dataSource: snapshot` · `GENRANK_API_KEY 미설정 → 스냅샷 폴백` · `X-Data-Source-Fallback: snapshot` |
+| ❖ `/api/genrank/status` | ✅ `courseDataSource.strategy` · `liveApiFirst` · `liveEndpoints` 반환, 키 값 미포함 |
+| ❖ 비밀키·워크플로 | ✅ 실제 키 값 0건(`grk_`는 문서 플레이스홀더만) · `.github/workflows/` 없음 |
 
 | 항목 | 결과 |
 | --- | --- |

@@ -12,7 +12,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(payload, {
       headers: {
         'Cache-Control': 'no-store',
-        'X-Data-Source': 'GenRank.com API v2 snapshot + Open-Meteo',
+        // lib/service.ts: GENRANK_API_KEY 가 있으면 라이브 API 우선, 없거나 실패하면 스냅샷 폴백
+        'X-Data-Source':
+          payload.meta.dataSource === 'live'
+            ? 'GenRank.com API v2 live (weekly cache) + Open-Meteo'
+            : 'GenRank.com API v2 snapshot + Open-Meteo',
+        'X-Data-Source-Fallback': payload.meta.dataSource === 'live' ? 'none' : 'snapshot',
       },
     });
   } catch (err) {

@@ -469,6 +469,12 @@ export interface CoursePayload {
     licenseNote: string;
     disclaimer: string;
     editionNextWeekStart: string | null;
+    /** 장소 데이터 출처 — 'live': GenRank API v2 라이브 응답 우선, 'snapshot': 스냅샷 폴백 */
+    dataSource?: 'live' | 'snapshot';
+    /** 화면·로그용 출처 설명 (키 값은 포함하지 않음) */
+    dataSourceLabel?: string;
+    /** 라이브 응답으로 채운 질문 수 */
+    liveQuestionCount?: number;
   };
   /** 우천 리스크 스코어(비 노출 점수 0~100, 낮을수록 안전) */
   risk: RiskReport;

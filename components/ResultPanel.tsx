@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { CoursePayload, CourseLeg, CourseStop } from '@/lib/types';
+import type { CoursePayload, CourseLeg, CourseStop, NationalConsensus } from '@/lib/types';
 import {
   ArrowDown,
   ArrowUpRight,
@@ -22,6 +22,8 @@ export type CopiedKind = 'link' | 'text' | 'report';
 
 interface Props {
   course: CoursePayload;
+  /** 전국 실측 헤드라인 — 합의 격차 섹션 첫 줄에 함께 노출 (홈에서만 전달) */
+  national?: NationalConsensus;
   busy: string | null;
   notice: string | null;
   copied: CopiedKind | null;
@@ -46,6 +48,7 @@ function dateLabelKst(iso: string): string {
 
 export default function ResultPanel({
   course,
+  national,
   busy,
   notice,
   copied,
@@ -304,7 +307,7 @@ export default function ResultPanel({
         dataWindow={course.meta.dataWindow}
       />
 
-      <ConsensusPanel consensus={course.consensus} />
+      <ConsensusPanel consensus={course.consensus} national={national} />
 
       <section className="source-index" aria-labelledby="source-index-title">
         <h3 id="source-index-title" className="eyebrow">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { genrankCacheStatus, genrankGet, GenrankError, validateGenrankRequest } from '@/lib/genrank';
+import { genrankCacheStatus, genrankGet, GenrankError, isLiveKeyConfigured, validateGenrankRequest } from '@/lib/genrank';
 import { getSnapshot } from '@/lib/snapshot';
 
 export const dynamic = 'force-dynamic';
@@ -19,10 +19,22 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path: strin
 
   if (path.length === 1 && path[0] === 'status') {
     const meta = getSnapshot().meta;
+    const live = isLiveKeyConfigured();
     return NextResponse.json(
       {
         ok: true,
         proxy: genrankCacheStatus(),
+        // lib/service.ts buildCourse() 의 장소 데이터 조달 순서 — 키가 있으면 라이브 우선, 없거나 실패하면 스냅샷
+        courseDataSource: {
+          strategy: live ? 'live-first → snapshot-fallback' : 'snapshot-fallback (GENRANK_API_KEY 미설정)',
+          liveApiFirst: live,
+          fallback: 'data/regions-sample.json',
+          liveEndpoints: [
+            'GET https://www.genrank.com/api/v2/regions',
+            'GET https://www.genrank.com/api/v2/categories/{key}/questions?region_id={slug}&limit=50',
+            'GET https://www.genrank.com/api/v2/questions/{slug}/results?region_id={slug}',
+          ],
+        },
         snapshot: {
           source: meta.source,
           editionWeekStart: meta.editionWeekStart,

@@ -1,7 +1,9 @@
-import type { CoursePayload, ForecastView, Transport, WeatherMode } from './types';
+import type { CoursePayload, ForecastView, RegionData, Transport, WeatherMode } from './types';
 import { findRegion, getRegionsLite } from './snapshot';
 import { getLiveForecast, getSimForecast, type SimProfile } from './weather';
 import { planCourse, CourseInputError } from './course';
+import { GenrankError, isLiveKeyConfigured } from './genrank';
+import { fetchLiveRegion } from './live';
 
 export interface CourseQuery {
   region: string;
@@ -75,11 +77,48 @@ export function parseCourseQuery(params: URLSearchParams, strict = false): Cours
   return { region, hours, transport, mode, seed, replan, fresh, pins, avoid };
 }
 
-/** 코스 쿼리 → 날씨(실시간 또는 시나리오) + GenRank 스냅샷으로 코스 생성 */
-export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promise<CoursePayload> {
-  const region = findRegion(q.region);
-  if (!region) throw new CourseInputError('INVALID_REGION', `지원하지 않는 지역입니다: ${q.region}`);
+export interface RegionResolution {
+  region: RegionData;
+  /** 'live': GenRank API v2 라이브 응답으로 채운 지역 데이터 · 'snapshot': 스냅샷 폴백 */
+  source: 'live' | 'snapshot';
+  /** 라이브 응답으로 채운 질문 key 목록 */
+  liveKeys: string[];
+  /** snapshot일 때 이유 */
+  fallbackReason: 'NO_API_KEY' | 'LIVE_FETCH_FAILED' | null;
+}
 
+/**
+ * 지역 데이터 해석 — 라이브 API 우선 → 스냅샷 폴백
+ * ------------------------------------------------------------------
+ * 1) GENRANK_API_KEY 가 서버에 설정돼 있으면 GenRank.com API v2 를 먼저 호출한다.
+ *      GET /api/v2/regions → GET /api/v2/categories/{key}/questions → GET /api/v2/questions/{slug}/results
+ *      (lib/live.ts → lib/genrank.ts 의 주간 캐시, 실패 시 1회 재시도 없이 즉시 폴백)
+ * 2) 키가 없거나(NO_API_KEY) 호출·형식 오류(LIVE_FETCH_FAILED)면 data/regions-sample.json 스냅샷을 쓴다.
+ * 키 값은 응답·로그에 남기지 않는다.
+ */
+export async function resolveRegion(slug: string, opts: { fresh?: boolean } = {}): Promise<RegionResolution> {
+  const base = findRegion(slug);
+  if (!base) throw new CourseInputError('INVALID_REGION', `지원하지 않는 지역입니다: ${slug}`);
+  if (!isLiveKeyConfigured()) {
+    return { region: base, source: 'snapshot', liveKeys: [], fallbackReason: 'NO_API_KEY' };
+  }
+  try {
+    const live = await fetchLiveRegion(slug, base, opts);
+    return { region: live.region, source: 'live', liveKeys: live.liveKeys, fallbackReason: null };
+  } catch (err) {
+    const reason = err instanceof GenrankError ? `${err.code} (HTTP ${err.status})` : err instanceof Error ? err.message : String(err);
+    console.warn(`[service] GenRank 라이브 호출 실패 → 스냅샷 폴백 (${slug}): ${reason}`);
+    return { region: base, source: 'snapshot', liveKeys: [], fallbackReason: 'LIVE_FETCH_FAILED' };
+  }
+}
+
+/** 코스 쿼리 → 장소(라이브 API 우선 → 스냅샷 폴백) + 날씨(실시간 또는 시나리오) → 코스 생성 */
+export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promise<CoursePayload> {
+  // 1) 장소 데이터: 키가 있으면 라이브 API 우선, 없거나 실패하면 스냅샷 폴백
+  const resolved = await resolveRegion(q.region, { fresh: q.fresh || q.replan });
+  const region = resolved.region;
+
+  // 2) 날씨: 'live'는 Open-Meteo 실시간 예보, 'rain'은 시나리오(기온만 실시간 참고)
   let forecast: ForecastView;
   if (q.mode === 'live') {
     forecast = await getLiveForecast(region, { fresh: q.fresh || q.replan, now });
@@ -99,8 +138,10 @@ export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promi
     forecast = getSimForecast(now, baseTemp, profile);
   }
 
-  return planCourse(forecast, {
+  // 3) 코스 생성 — 해석한 지역 데이터(라이브 우선/스냅샷 폴백)를 그대로 넘긴다
+  const payload = planCourse(forecast, {
     regionSlug: q.region,
+    region,
     hours: q.hours,
     transport: q.transport,
     mode: q.mode,
@@ -110,4 +151,19 @@ export async function buildCourse(q: CourseQuery, now: Date = new Date()): Promi
     avoid: q.avoid,
     now,
   });
+
+  return {
+    ...payload,
+    meta: {
+      ...payload.meta,
+      dataSource: resolved.source,
+      liveQuestionCount: resolved.liveKeys.length,
+      dataSourceLabel:
+        resolved.source === 'live'
+          ? `GenRank.com API v2 라이브 응답 ${resolved.liveKeys.length}개 질문 (주간 캐시)`
+          : resolved.fallbackReason === 'NO_API_KEY'
+            ? 'GenRank.com API v2 스냅샷 (GENRANK_API_KEY 미설정 → 스냅샷 폴백)'
+            : 'GenRank.com API v2 스냅샷 (라이브 호출 실패 → 스냅샷 폴백)',
+    },
+  };
 }

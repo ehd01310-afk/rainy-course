@@ -31,6 +31,8 @@ export class CourseInputError extends Error {
 
 export interface PlanOptions {
   regionSlug: string;
+  /** lib/service.ts 가 라이브 API 우선으로 해석한 지역 데이터 (없으면 스냅샷) */
+  region?: RegionData;
   hours: 2 | 3 | 4;
   transport: Transport;
   mode: WeatherMode;
@@ -179,7 +181,8 @@ function toAlternative(c: Candidate): StopAlternative {
 
 export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePayload {
   const snapshot = getSnapshot();
-  const region = findRegion(opts.regionSlug);
+  // 장소 데이터: lib/service.ts 가 넘긴 라이브 우선 지역(스냅샷 폴백 포함). 없으면 스냅샷 직접 조회.
+  const region = opts.region ?? findRegion(opts.regionSlug);
   if (!region) throw new CourseInputError('UNKNOWN_REGION', `알 수 없는 지역입니다: ${opts.regionSlug}`);
 
   const cafeQ = region.questions['places-cafes'];
