@@ -1,0 +1,69 @@
+/**
+ * 키 없이 도는 플래너 자체 점검 — 12개 지역 × 2·3·4시간 × 3이동수단 × 시나리오
+ *   npm run selftest
+ */
+import { getSnapshot } from '../lib/snapshot';
+import { planCourse } from '../lib/course';
+import { getSimForecast } from '../lib/weather';
+import type { Transport } from '../lib/types';
+
+const snapshot = getSnapshot();
+const transports: Transport[] = ['walk', 'transit', 'car'];
+const hoursList: (2 | 3 | 4)[] = [2, 3, 4];
+let checked = 0;
+const failures: string[] = [];
+
+function assert(cond: boolean, msg: string) {
+  if (!cond) failures.push(msg);
+}
+
+const now = new Date();
+for (const region of snapshot.regions) {
+  for (const hours of hoursList) {
+    for (const transport of transports) {
+      const forecast = getSimForecast(now, 8, 'rain');
+      const c = planCourse(forecast, {
+        regionSlug: region.slug,
+        hours,
+        transport,
+        mode: 'rain',
+        seed: 0,
+        replan: false,
+        pins: {},
+        avoid: [],
+        now,
+      });
+      checked++;
+      const tag = `${region.slug}/${hours}h/${transport}`;
+      const stops = c.course.stops;
+      assert(stops.length === 3, `${tag}: 3곳이 아님`);
+      assert(new Set(stops.map((s) => s.place.id)).size === 3, `${tag}: 장소 중복`);
+      const budget = stops.reduce((a, s) => a + s.dwellMin, 0) + c.course.legs.reduce((a, l) => a + l.minutes, 0);
+      assert(budget === hours * 60, `${tag}: 시간 합계 ${budget} != ${hours * 60}`);
+      assert(stops.every((s) => s.place.models >= 1), `${tag}: 합의 AI 수 0`);
+      assert(stops.every((s) => s.place.questionUrl.startsWith('https://www.genrank.com/ko-kr/q/')), `${tag}: 출처 링크`);
+      assert(stops.every((s) => s.alternatives.length >= 3), `${tag}: 대안 부족`);
+      assert(c.course.explanation.length >= 2, `${tag}: 설명 부족`);
+    }
+  }
+}
+
+// 결정성 · 핀 · 교체 · 재계획
+const baseOpts = { regionSlug: 'ulsan', hours: 3 as const, transport: 'walk' as const, mode: 'rain' as const, seed: 0, replan: false, pins: {}, avoid: [] as string[], now };
+const a = planCourse(getSimForecast(now, 8, 'rain'), baseOpts);
+const b = planCourse(getSimForecast(now, 8, 'rain'), baseOpts);
+assert(a.course.routeLine === b.course.routeLine, '결정성: 같은 입력인데 결과가 다름');
+const pinned = planCourse(getSimForecast(now, 8, 'rain'), { ...baseOpts, seed: 1, pins: { 0: a.course.stops[0].place.id } });
+assert(pinned.course.stops[0].place.id === a.course.stops[0].place.id, 'pin: 지정한 장소가 유지되지 않음');
+const avoided = planCourse(getSimForecast(now, 8, 'rain'), { ...baseOpts, avoid: [a.course.stops[0].place.id] });
+assert(avoided.course.stops[0].place.id !== a.course.stops[0].place.id, 'avoid: 다른 장소로 바뀌지 않음');
+const replan = planCourse(getSimForecast(now, 8, 'squall'), { ...baseOpts, seed: 1, replan: true });
+assert(replan.course.routeLine !== a.course.routeLine, 'replan: 결과가 그대로');
+
+console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 7 + 4}개`);
+if (failures.length) {
+  console.error('실패:');
+  for (const f of failures.slice(0, 20)) console.error(' -', f);
+  process.exit(1);
+}
+console.log('모두 통과 ✓');

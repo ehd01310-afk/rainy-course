@@ -1,0 +1,26 @@
+{
+  "name": "rainy-course",
+  "version": "1.0.0",
+  "private": true,
+  "description": "우천 코스 — AI 6곳이 함께 추천한 비 오는 날 실내 3곳 코스 (GenRank.com API v2 × Open-Meteo)",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "selftest": "tsx scripts/selftest.ts",
+    "refresh:data": "node scripts/fetch-snapshot.mjs --all"
+  },
+  "dependencies": {
+    "next": "15.5.31",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0"
+  }
+}
