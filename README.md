@@ -536,7 +536,7 @@ vercel --prod                     # 프로덕션 배포
 
 ## 10. 검증 요약 (v4 · 2026-12-22)
 
-로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스(390×844 · DPR 2)로 수행한 결과입니다. 아래 표시된 검증은 모두 같은 빌드에서 확인한 값이며, 배포(Vercel) 반영 확인은 이어서 추가합니다.
+로컬 프로덕션 빌드(`next build && next start`) + Playwright/Chromium 헤드리스(390×844 · DPR 2)로 수행한 결과입니다. 아래 표시된 검증은 모두 같은 빌드에서 확인한 값이며, 배포(Vercel) 반영 확인까지 포함합니다.
 
 | v4 항목 | 결과 |
 | --- | --- |
@@ -561,7 +561,7 @@ vercel --prod                     # 프로덕션 배포
 | 빈 결과 상태 (NO_DATA 모의) | ✅ `이 조건에 맞는 실내 장소가 부족해요` + 원클릭 복구 → 정상 코스 복귀 |
 | API 오류 상태 (요청 abort 모의) | ✅ `외부 API 응답이 지연되어 저장된 스냅샷(2026-12-20 회차)으로 대신 보여 드려요` 배너 + `다시 시도` |
 | 404 | ✅ `/nope-404` → HTTP 404 · `app/not-found.tsx` 404 카드 (`이 주소에는 코스가 없어요`) |
-| 배포(Vercel) 반영 | ⏳ 아래 최종 검증 로그 참고 — 푸시 후 `curl` HTTP 200 확인 |
+| 배포(Vercel) 반영 (2026-12-22 15:40 KST) | ✅ 커밋 `91b35657995003eb3abe381ada3fea720488a07f` 푸시 → Vercel 프로덕션 자동 배포. `https://rainy-course.vercel.app` HTTP 200: `/` · `/insights` · `/sitemap.xml`(131 URL) · `/category/cafe` · `/category/dining` · `/category/study` · `/question/places-cafes--ulsan` · `/question/places-study-cafes--jinju` · `/brand/종로스터디카페-피앤티스퀘어-seoul-jongno` · `/region/ulsan` · `/regions` · `/og?…`(PNG 1200×630). 첫 SSR HTML GenRank `<a>` 수 `/` 41 · `/insights` 33 · `/category/cafe` 87 · `/category/dining` 134 · `/question/…` 52 · `/brand/…` 39 · `/region/ulsan` 35. `/api/course` HTTP 200 `X-Data-Source: GenRank.com API v2 live (weekly cache) + Open-Meteo` · `/nope-v4-check` HTTP 404 |
 | 비밀키·워크플로 | ✅ `grep -rn "grk_"` 실제 키 0건(문서 플레이스홀더만) · `.env*` 제외 유지 |
 
 **스크린샷 (`docs/screenshots/`)** — v4 신규: `mobile_390_home_first_view.png` · `mobile_390_home_v4.png` · `mobile_390_insights.png` · `mobile_390_category_cafe.png` · `mobile_390_category_dining.png` · `mobile_390_question_ulsan_cafe.png` · `mobile_390_brand.png` · `mobile_390_replay.png` · `mobile_390_watch.png` · `mobile_390_loading_v4.png` · `mobile_390_empty_v4.png` · `mobile_390_error_v4.png` · `mobile_390_404.png` · `mobile_390_region_ulsan_v4.png` · `mobile_390_regions_v4.png` · `desktop_1440_home_v4.png` · `desktop_1440_insights.png` · `desktop_1440_category_cafe.png` · `desktop_1440_question.png` · `og_insights.png` (이전 16장 유지).
