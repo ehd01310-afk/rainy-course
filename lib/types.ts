@@ -110,12 +110,24 @@ export interface SavedCourse {
   };
   title: string;
   routeLine: string;
-  stops: { time: string; kindLabel: string; name: string }[];
+  stops: {
+    time: string;
+    kindLabel: string;
+    name: string;
+    /** 저장 당시 합의 (주간 변동 배지·재계산 비교용 — v6.0 추가) */
+    id?: string;
+    capModels?: number;
+    recentModels?: number;
+    avgRank?: number | null;
+  }[];
   maxPop: number;
   simulated: boolean;
   riskScore?: number;
   riskGradeLabel?: string;
   riskSummary?: string;
+  /** 저장 당시 측정 회차 (v6.0) */
+  editionLabel?: string | null;
+  editionWeekStart?: string | null;
 }
 
 /** 최근 본 코스(재방문 비교용) — 브라우저 localStorage에만 보관 */
@@ -137,6 +149,163 @@ export interface RecentCourse {
   riskGradeLabel: string;
   strongStops: number;
   stopCount: number;
+}
+
+/** ───────────── v6.0 AI 6곳 추천 갈림 · 비 노출 역전 발견 레이어 ───────────── */
+
+export interface PanelModelLite {
+  id: string;
+  koName: string;
+  provider: string;
+  /** 좁은 매트릭스 열 헤더용 2줄 라벨 (예: ['네이버', '브리핑']) */
+  label: [string, string];
+}
+
+export type ConsensusWeekState = 'rising' | 'cooling' | 'steady';
+
+export interface MatrixRow {
+  id: string;
+  slug: string;
+  name: string;
+  kind: Kind;
+  kindLabel: string;
+  categoryKey: string;
+  categoryLabel: string;
+  questionText: string;
+  questionUrl: string;
+  entityUrl: string;
+  /** 원자료 최근 4주 언급 AI 수 */
+  rawModels: number;
+  /** 패널 6곳 기준 상한 처리 합의 수 (0~6) */
+  capModels: number;
+  /** 패널 modelIds ∩ 이 장소의 4주 언급 모델 (매트릭스 점 개수) */
+  panelModels: number;
+  /** 패널 순서로 정렬된, 이 장소를 언급한 AI id 목록 */
+  modelIds: string[];
+  mentions: number;
+  avgRank: number | null;
+  recentModels: number;
+  /** 이번 회차 단일 측정 − 최근 4주 합의 (recentModels − capModels) */
+  weekDelta: number;
+  state: ConsensusWeekState;
+  unanimous: boolean;
+  solo: boolean;
+  role: 'top' | 'solo';
+}
+
+export interface RegionMatrix {
+  regionSlug: string;
+  regionName: string;
+  shortName: string;
+  totalModels: number;
+  strongThreshold: number;
+  models: PanelModelLite[];
+  rows: MatrixRow[];
+  /** 이 지역에서 AI별로 언급한 합의 장소 수 (쏠림 파악) */
+  modelCounts: { id: string; koName: string; count: number }[];
+  summary: ConsensusBucket;
+  strongest: { label: string; avgModels: number; soloPct: number };
+  weakest: { label: string; avgModels: number; soloPct: number };
+  gapPp: number;
+  risingTotal: number;
+  coolingTotal: number;
+  questionLinks: { label: string; text: string; url: string }[];
+  sourceUrl: string;
+  editionLabel: string;
+  dataWindow: { from: string | null; to: string | null; weeks: number };
+  methodology: string;
+}
+
+export interface FlipSummary {
+  anchorLabel: string;
+  /** 시뮬레이션한 지역×시간×이동수단 조합 수 (12×3×3 = 108) */
+  combos: number;
+  /** 조합별 가상 폭우 시점 개수 합계 */
+  variants: number;
+  /** 그중 같은 3곳의 순서가 뒤집힌 횟수 */
+  flips: number;
+  /** 순서가 한 번이라도 뒤집힌 조합 수 */
+  flipCombos: number;
+  flipPct: number;
+  topPeakLabel: string | null;
+  sample: {
+    shortName: string;
+    nowScore: number;
+    flipLabel: string;
+    flipScore: number;
+    delta: number;
+    routeLine: string;
+    nowRouteLine: string;
+  } | null;
+  sourceUrl: string;
+  editionLabel: string;
+}
+
+export interface WeeklyShiftItem {
+  id: string;
+  name: string;
+  regionSlug: string;
+  regionShort: string;
+  kindLabel: string;
+  categoryLabel: string;
+  capModels: number;
+  recentModels: number;
+  delta: number;
+  isNew: boolean;
+  mentions: number;
+  avgRank: number | null;
+  questionUrl: string;
+  entityUrl: string;
+}
+
+export interface WeeklyShifts {
+  risingTotal: number;
+  coolingTotal: number;
+  rising: WeeklyShiftItem[];
+  cooling: WeeklyShiftItem[];
+  editionLabel: string;
+  editionWeekStart: string | null;
+  nextWeekStart: string | null;
+  dataWindow: { from: string | null; to: string | null; weeks: number };
+}
+
+export interface NationalDiscovery {
+  editionLabel: string;
+  editionWeekStart: string | null;
+  nextWeekStart: string | null;
+  dataWindow: { from: string | null; to: string | null; weeks: number };
+  source: string;
+  sourceUrl: string;
+  totalModels: number;
+  strongThreshold: number;
+  totalRows: number;
+  uniquePlaces: number;
+  regionCount: number;
+  questionCount: number;
+  consensus: {
+    strong: number;
+    strongPct: number;
+    solo: number;
+    soloPct: number;
+    avgModels: number;
+    agreementPct: number;
+    unanimous: number;
+    unanimousPct: number;
+    unanimousMostRegion: { shortName: string; count: number };
+    unanimousZeroRegions: string[];
+  };
+  categoryGap: {
+    strongestLabel: string;
+    strongestAvg: number;
+    weakestLabel: string;
+    weakestAvg: number;
+    gapPp: number;
+    soloRatio: number;
+    kindStats: { kind: Kind; label: string; avgModels: number; strongPct: number; soloPct: number; rows: number; solo: number }[];
+  };
+  modelSkew: { id: string; koName: string; uniquePlaces: number; exclusive: number; exclusivePct: number }[];
+  flip: FlipSummary;
+  weekly: WeeklyShifts;
 }
 
 /** ───────────── AI 합의 격차 분석 (GenRank.com 스냅샷에서 직접 계산) ───────────── */
@@ -367,7 +536,18 @@ export interface CourseStop {
     entityUrl: string;
     naverMapUrl: string;
     kakaoMapUrl: string;
+    googleMapUrl: string;
+    /** 패널 6곳 중 이 장소를 4주간 언급한 AI id (매트릭스 점 표시용) */
+    panelModelIds: string[];
+    /** 패널 기준 합의 AI 수 (panelModelIds.length) */
+    panelModels: number;
+    /** 패널 6곳 기준 상한 처리 합의 수 (0~6) */
+    capModels: number;
   };
+  /** 이번 회차 단일 측정 − 최근 4주 합의 (recentModels − capModels) — 주간 합의 변동 배지 */
+  weekDelta: number;
+  /** 이번 회차 합의 상태 */
+  consensusState: ConsensusWeekState;
   startLabel: string;
   endLabel: string;
   startMin: number;
@@ -457,7 +637,11 @@ export interface CoursePayload {
     transportLabel: string;
     bufferMinutes: number;
     moveNote: string;
+    /** 1번 → 2번 → 3번 전체 순서를 여는 외부 지도 길찾기 URL (Google Maps directions) */
+    routeMapUrl: string;
   };
+  /** 이 지역 AI 6곳 합의 매트릭스 — 라이브 API로 해석된 지역 데이터 기준으로 매 요청 계산 */
+  matrix: RegionMatrix;
   meta: {
     source: string;
     sourceUrl: string;

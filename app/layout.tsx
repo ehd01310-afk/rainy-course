@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './v6.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://rainy-course.vercel.app'),
-  title: '우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 젖지 않는가 | AI 6곳 합의 × 비 노출 시뮬레이션',
+  title: '우천 코스 — AI 6곳 추천이 갈린 3곳, 비 피해 순서를 뒤집다 | 비 노출 역전 계산기',
   description:
-    '비 오면 AI 6곳이 함께 추천한 실내 3곳 중 어디부터 가야 젖지 않는지 — GenRank.com 1,992곳 합의 검증 × 시간대별 강수확률·이동 노출 최소화 시뮬레이션 × 비 피해 다시 짜기(강수 시간대가 바뀌면 순서를 즉시 다시 계산). 같은 3곳도 폭우 시점을 한 시간씩 옮기면 순서가 뒤집힙니다. Open-Meteo 강수확률로 2·3·4시간 코스를 3초 만에 짭니다.',
+    '지역과 남는 시간만 고르면 AI 6곳 합의(GenRank.com 2026-12-20 회차 · 12개 지역 83개 질문 1,992개 추천 항목)와 Open-Meteo 시간별 강수확률로 비 오는 날 실내 3곳의 방문 순서를 계산합니다. 폭우 시각이 1시간 옮겨지면 같은 3곳도 순서가 뒤집힙니다(108개 조합 중 36개). 6-AI 합의 매트릭스·이번 주 갈린 곳·지도 길찾기·캘린더(.ics)·공유까지 한 화면에서.',
   keywords: [
     '우천 코스',
     '비 오는 날 코스',
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
     '실내 데이트',
     '비 노출 리스크',
     'AI 6곳 합의',
+    'AI 추천 갈림',
+    '순서 역전',
     'GenRank',
     'GenRank 공모전',
     'AI 추천',
@@ -23,14 +26,14 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'ko_KR',
     siteName: '우천 코스',
-    title: '우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?',
-    description: 'AI 6곳 합의 검증 × 시간대별 비 노출 최소화 시뮬레이션 × 비 피해 다시 짜기 — 비 오는 날 실내 3곳 코스',
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: '우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?' }],
+    title: '우천 코스 — AI 6곳 추천이 갈린 3곳, 비 피해 순서를 뒤집다',
+    description: 'AI 6곳 합의 갈림 × 시간대별 비 노출 역전 계산 — 비 오는 날 실내 3곳 코스와 순서 역전 시뮬레이터',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: '우천 코스 — AI 6곳 추천 갈림, 비 노출 역전 계산기' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: '우천 코스 — 비 오면 AI 추천 3곳, 어디부터 가야 덜 젖을까?',
-    description: 'AI 6곳 합의 검증 × 시간대별 비 노출 최소화 시뮬레이션 × 비 피해 다시 짜기',
+    title: '우천 코스 — AI 6곳 추천이 갈린 3곳, 비 피해 순서를 뒤집다',
+    description: 'AI 6곳 합의 갈림 × 시간대별 비 노출 역전 계산',
     images: ['/og.png'],
   },
   robots: { index: true, follow: true },
@@ -38,7 +41,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F6F1E7',
+  themeColor: '#F4EFE3',
   width: 'device-width',
   initialScale: 1,
 };

@@ -140,3 +140,68 @@ export function Info(props: P) {
     </svg>
   );
 }
+
+export function Calendar(props: P) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="5.5" width="16" height="14" rx="1.6" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    </svg>
+  );
+}
+
+export function Share(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="6" cy="12" r="2.2" />
+      <circle cx="17.5" cy="5.5" r="2.2" />
+      <circle cx="17.5" cy="18.5" r="2.2" />
+      <path d="m8 10.9 7.4-4.3M8 13.1l7.4 4.3" />
+    </svg>
+  );
+}
+
+export function Swap(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4" />
+    </svg>
+  );
+}
+
+export function Route(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="6" cy="18" r="2.2" />
+      <circle cx="18" cy="6" r="2.2" />
+      <path d="M8.2 18h4.3a3.2 3.2 0 0 0 0-6.4H9.5a3.2 3.2 0 0 1 0-6.4h6.3" />
+    </svg>
+  );
+}
+
+export function Clock(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
+export function Layers(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="m12 4 8 4.2-8 4.2-8-4.2L12 4ZM4 12.2l8 4.2 8-4.2M4 16.4l8 4.2 8-4.2" />
+    </svg>
+  );
+}
+
+export function Compass(props: P) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m15.4 8.6-2 4.8-4.8 2 2-4.8 4.8-2Z" />
+    </svg>
+  );
+}
+

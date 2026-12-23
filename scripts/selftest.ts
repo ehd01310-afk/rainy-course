@@ -6,6 +6,7 @@ import { getSnapshot } from '../lib/snapshot';
 import { planCourse } from '../lib/course';
 import { getSimForecast } from '../lib/weather';
 import { buildStormSim } from '../lib/storm';
+import { getNationalDiscovery } from '../lib/discovery';
 import type { Transport } from '../lib/types';
 
 const snapshot = getSnapshot();
@@ -53,6 +54,23 @@ for (const region of snapshot.regions) {
         `${tag}: 합의 집계 불일치`,
       );
       assert(c.consensus.topConsensus.every((p) => p.questionUrl.startsWith('https://www.genrank.com/ko-kr/q/')), `${tag}: 합의 장소 출처 링크`);
+      // v6.0 — 6-AI 합의 매트릭스 · 1→2→3 지도 길찾기 · 합의 점 표시
+      assert(c.matrix.rows.length >= 5, `${tag}: 합의 매트릭스 행 부족`);
+      assert(c.matrix.models.length === c.meta.totalModels, `${tag}: 매트릭스 AI 열 수`);
+      assert(
+        c.matrix.rows.every((r) => r.panelModels === r.modelIds.length && r.modelIds.every((id) => c.matrix.models.some((m) => m.id === id))),
+        `${tag}: 매트릭스 점·합의 수 불일치`,
+      );
+      assert(
+        c.matrix.questionLinks.length >= 1 && c.matrix.questionLinks.every((q) => q.url.startsWith('https://www.genrank.com/ko-kr/q/')),
+        `${tag}: 매트릭스 GenRank 출처 링크`,
+      );
+      assert(c.course.routeMapUrl.startsWith('https://www.google.com/maps/dir/?api=1&travelmode='), `${tag}: 전체 순서 길찾기 URL`);
+      assert(
+        stops.every((s) => s.place.panelModelIds.every((id) => c.matrix.models.some((m) => m.id === id)) && s.place.panelModels === s.place.panelModelIds.length),
+        `${tag}: 장소별 패널 AI 점`,
+      );
+      assert(stops.every((s) => s.place.naverMapUrl.startsWith('https://map.naver.com/') && s.place.googleMapUrl.startsWith('https://www.google.com/maps/')), `${tag}: 장소별 지도 링크`);
     }
   }
 }
@@ -79,7 +97,19 @@ console.log(
   `순서 역전 시뮬레이터: 폭우 시점 ${sim.variants.length - 1}개 · 같은 3곳 유지 · 순서 뒤집힘 ${sim.hasReversal ? '예' : '아니오'} — ${sim.summary}`,
 );
 
-console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 11 + 8}개`);
+// v6.0 전국 발견 — 요청 시점 계산값 (스냅샷 1,992개 항목 · 108개 조합)
+const disc = getNationalDiscovery();
+assert(disc.totalRows === 1992 && disc.regionCount === 12 && disc.uniquePlaces > 1800, 'discovery: 전국 합계');
+assert(disc.consensus.strong + disc.consensus.solo > 0 && disc.consensus.strongPct > 0 && disc.consensus.soloPct > 0, 'discovery: 합의율');
+assert(disc.modelSkew.length === disc.totalModels && disc.modelSkew.every((m) => m.exclusivePct >= 0), 'discovery: AI별 쏠림');
+assert(disc.flip.combos === 108 && disc.flip.variants > 100 && disc.flip.flips >= 0, 'discovery: 폭우 순서 역전 전수 계산');
+assert(disc.flip.flipCombos === disc.flip.flips || disc.flip.flips >= disc.flip.flipCombos, 'discovery: 역전 조합 수');
+assert(disc.weekly.risingTotal > 0 && disc.weekly.coolingTotal > 0, 'discovery: 주간 합의 변동');
+console.log(
+  `전국 발견: 공통 추천 ${disc.consensus.strongPct}%(${disc.consensus.strong}/${disc.totalRows}) · 단독 ${disc.consensus.soloPct}% · 폭우 순서 역전 ${disc.flip.flipCombos}/${disc.flip.combos}조합 (${disc.flip.flips}/${disc.flip.variants}시점) · 주간 상승 ${disc.weekly.risingTotal}·하락 ${disc.weekly.coolingTotal}곳`,
+);
+
+console.log(`우천 코스 플래너 자체 점검: 조합 ${checked}개 · 검사 ${checked * 17 + 14}개`);
 if (failures.length) {
   console.error('실패:');
   for (const f of failures.slice(0, 20)) console.error(' -', f);

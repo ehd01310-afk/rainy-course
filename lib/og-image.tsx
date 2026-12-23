@@ -26,7 +26,7 @@ export interface OgSpec {
 /** 모든 동적 페이지(카테고리·질문·브랜드·실측표)의 고유 OG 이미지 (1200×630) */
 export async function renderOg(spec: OgSpec): Promise<ImageResponse> {
   const font = await loadKoreanFont();
-  const accent = spec.accent ?? '#1D4ED8';
+  const accent = spec.accent ?? '#1B4A7A';
   const titleLen = spec.title.length;
   const titleSize = titleLen > 28 ? 54 : titleLen > 18 ? 64 : 78;
 

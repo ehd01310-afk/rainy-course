@@ -20,6 +20,7 @@ import { addDaysYmd, fmtHHMM, fmtHourKR, kstParts } from './time';
 import { weatherKo } from './weather';
 import { computeRisk } from './risk';
 import { computeRegionConsensus } from './consensus';
+import { buildRegionMatrix, weekStateOf } from './matrix';
 
 export class CourseInputError extends Error {
   code: string;
@@ -397,6 +398,8 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
   });
 
   const totalModels = snapshot.meta.panel.totalModels || 6;
+  const panelIdList = snapshot.meta.panel.models.map((m) => m.id);
+  const panelIdSet = new Set(panelIdList);
   // 시간대에서 강수확률이 가장 높은 1시간을 덮는 자리(최대 겹침)
   const peakSlotIndex = (() => {
     if (!peakHour) return -1;
@@ -465,7 +468,13 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
         entityUrl: `https://www.genrank.com/ko-kr/e/${encodeURIComponent(c.place.slug)}`,
         naverMapUrl: `https://map.naver.com/p/search/${encodeURIComponent(query)}`,
         kakaoMapUrl: `https://map.kakao.com/?q=${encodeURIComponent(query)}`,
+        googleMapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
+        panelModelIds: panelIdList.filter((id) => new Set(c.place.modelIds).has(id)),
+        panelModels: panelIdList.filter((id) => new Set(c.place.modelIds).has(id)).length,
+        capModels: Math.min(c.place.models, totalModels),
       },
+      weekDelta: weekStateOf(Math.min(c.place.models, totalModels), c.place.recentModels).weekDelta,
+      consensusState: weekStateOf(Math.min(c.place.models, totalModels), c.place.recentModels).state,
       startLabel: fmtHHMM(slot.start),
       endLabel: fmtHHMM(slot.end),
       startMin: slot.start,
@@ -574,6 +583,15 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
     peakSlotIndex,
   });
   const consensus = computeRegionConsensus(region, totalModels);
+  // v6.0 — 이 지역 AI 6곳 합의 매트릭스(라이브 API로 해석된 region 기준) + 1→2→3 전체 순서 지도 길찾기
+  const matrix = buildRegionMatrix(region, totalModels);
+  const routeMapUrl = (() => {
+    const tm = opts.transport === 'walk' ? 'walking' : opts.transport === 'transit' ? 'transit' : 'driving';
+    const q = (s: (typeof stops)[number]) => encodeURIComponent(`${region.shortName} ${s.place.name}`);
+    const waypoints = stops.slice(0, -1).map(q).join('%7C');
+    const destination = q(stops[stops.length - 1]);
+    return `https://www.google.com/maps/dir/?api=1&travelmode=${tm}&waypoints=${waypoints}&destination=${destination}`;
+  })();
   const editionNextWeekStart = snapshot.meta.editionWeekStart ? addDaysYmd(snapshot.meta.editionWeekStart, 7) : null;
 
   return {
@@ -615,7 +633,9 @@ export function planCourse(forecast: ForecastView, opts: PlanOptions): CoursePay
       transportLabel: TRANSPORT_LABEL[opts.transport],
       bufferMinutes: buffer,
       moveNote: `이동 ${buffer}분은 ${TRANSPORT_LABEL[opts.transport]} 기준 여유 시간(추정)이에요. 실제 경로와 소요 시간은 ‘길찾기’로 확인하세요.`,
+      routeMapUrl,
     },
+    matrix,
     meta: {
       source: snapshot.meta.source,
       sourceUrl: snapshot.meta.sourceUrl,

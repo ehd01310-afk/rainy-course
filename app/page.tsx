@@ -1,9 +1,9 @@
-import CourseExplorer from '@/components/CourseExplorer';
+import V6App from '@/components/V6App';
 import { findRegion, getRegionsLite } from '@/lib/snapshot';
 import { buildCourse, parseCourseQuery } from '@/lib/service';
 import { getLiveForecast } from '@/lib/weather';
-import { computeNationalConsensus } from '@/lib/consensus';
 import { getHomeInsights } from '@/lib/insights';
+import { getNationalDiscovery } from '@/lib/discovery';
 import { buildStormSim } from '@/lib/storm';
 import type { CoursePayload, LiveSummary } from '@/lib/types';
 
@@ -50,14 +50,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     }
   }
 
-  // 전국 12개 지역 1,992곳 실측 헤드라인 + 빗길 AI 실측표 4장 — 서버에서 계산해 첫 SSR HTML 상단에 그대로 노출
-  const national = computeNationalConsensus();
+  // v6.0 — 요청 시점마다 스냅샷 1,992개 항목에서 다시 세는 전국 발견(합의율·갈림·쏠림·폭우 순서 역전·주간 변동)
+  const national = getNationalDiscovery();
   const insights = getHomeInsights();
   // 순서 역전 시뮬레이터 — 같은 3곳을 고정한 채 코스 안 정시마다 폭우 시점을 옮긴 4가지 순서/점수도 SSR HTML에 포함
   const storm = initial ? buildStormSim(initial) : null;
 
   return (
-    <CourseExplorer
+    <V6App
       regions={getRegionsLite()}
       initial={initial}
       initialLive={initialLive}
