@@ -3,6 +3,7 @@
 > **AI 6곳 추천이 갈린 3곳, 비 피해 순서를 뒤집다** — 지역과 남는 시간만 고르면 **AI 6곳 합의**(GenRank.com API v2 · 2026-12-20 회차 · 12개 지역 83개 질문 · **1,992개 추천 항목**)와 **Open-Meteo** 시간별 강수확률로 비 오는 날 실내 3곳의 방문 순서를 계산합니다. 같은 3곳을 고정한 채 폭우 시각을 1시간 옮기면 **108개 조합 중 36개(33.3%)**에서 순서가 뒤집힙니다.
 > **라이브** https://rainy-course.vercel.app · **저장소** https://github.com/ehd01310-afk/rainy-course · **전수 실측표** https://rainy-course.vercel.app/insights
 > **이 버전** v6.0 (2026-12-23) · 1차 AI 심사 **59.2 / 80** → v6.0 대개편 (아래 §1의 감점 11곳을 전부 코드·화면으로 대응) · GenRank 개발·영상 공모전 2027 개발 트랙 출품작
+> **v6.0 코드 커밋** [`6052055`](https://github.com/ehd01310-afk/rainy-course/commit/605205577173b43e2c0036d8325f3a85ff2865c7) · **라이브 검증(2026-12-23 17:32 KST, Vercel 자동 배포 완료)**: 홈 `<title>` v6.0 갱신 · `INSTANT RESULT` · `6-AI CONSENSUS MATRIX` · `1→2→3 길찾기` · `WEEKLY SHIFT` · `LIVE · API v2` 배지 · GenRank.com 링크 172개 · `/api/course` `x-data-source: GenRank.com API v2 live (weekly cache) + Open-Meteo` · `matrix.rows 7` · `routeMapUrl` 포함 · 주요 라우트 전부 200
 
 ## 로컬 실행 방법
 
@@ -317,6 +318,15 @@ $ npm run selftest
 | API 키 유출 | `.next/static` 번들에서 `GENRANK_API_KEY`·`grk_` 검색 **0건** · 저장소 전체 실제 키 패턴 **0건** |
 | 가로 넘침 | 360×780 0px · 390×844 0px · 768×1024 0px · 1280×800 0px |
 | 터치 타깃(<36px) | 0개 (4개 뷰포트) |
+
+**Vercel 라이브 검증 (2026-12-23 17:32 KST · 푸시 후 자동 배포)**
+
+| 검사 | 결과 |
+| --- | --- |
+| 홈 `GET https://rainy-course.vercel.app/` | 200 · `<title>우천 코스 — AI 6곳 추천이 갈린 3곳, 비 피해 순서를 뒤집다 \| 비 노출 역전 계산기</title>` |
+| v6.0 요소 | `INSTANT RESULT` · `1→2→3 길찾기` · `캘린더 저장` · `6-AI CONSENSUS MATRIX` · 11.1% · `WEEKLY SHIFT` · `빗길 AI 실측표 4장` · `google.com/maps/dir` · **`LIVE · API v2`** 배지(주황 `스냅샷 대체` 없음) · GenRank.com 링크 **172개** · `noindex` 없음 |
+| `GET /api/course?region=ulsan&hours=3&transport=walk&mode=rain&seed=0` | 200 · `x-data-source: GenRank.com API v2 live (weekly cache) + Open-Meteo` · `meta.dataSource: live` · `matrix.rows 7` · `course.routeMapUrl` 포함 |
+| `/insights` `/regions` `/region/ulsan` `/category/cafe` `/question/places-cafes--ulsan` `/sitemap.xml` `/robots.txt` `/og.png` | 전부 200 · 각 라우트 고유 `<title>` 실측 확인 · `og.png` 41.6KB(1200×630) |
 
 **실제 상호작용 테스트 (Playwright · 390×844 · `pageerror` 0건)**
 
